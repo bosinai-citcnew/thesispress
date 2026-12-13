@@ -198,8 +198,10 @@ struct ContentView: View {
         }
         ToolbarItemGroup {
             Button { importFile() } label: { Label("匯入檔案", systemImage: "square.and.arrow.down") }
+                .labelStyle(.titleAndIcon)
                 .help("匯入 Word、文字檔或圖片").keyboardShortcut("i", modifiers: [.command])
             Button { sheet = .google } label: { Label("Google 文件", systemImage: "link") }
+                .labelStyle(.titleAndIcon)
                 .help("用分享連結匯入 Google 文件")
             if !doc.googleDocURL.isEmpty {
                 Button { confirmSync = true } label: {
@@ -208,13 +210,16 @@ struct ContentView: View {
                 .help("重新抓 Google 文件最新的內容").disabled(syncing)
             }
             Button { sheet = .proofread } label: { Label("校對", systemImage: "text.badge.checkmark") }
+                .labelStyle(.titleAndIcon)
                 .help("找錯別字、標點和英文文法").keyboardShortcut("k", modifiers: [.command, .shift])
             Button { sheet = .aiStyle } label: { Label("AI 風格", systemImage: "wand.and.stars") }
+                .labelStyle(.titleAndIcon)
                 .help("粗略看看文字像不像 AI 寫的，並給修改建議")
             Menu {
                 Button("匯出 PDF…") { exportPDF() }.keyboardShortcut("e", modifiers: [.command])
                 Button("匯出 Word（.docx）…") { exportWord() }.keyboardShortcut("e", modifiers: [.command, .shift])
             } label: { Label("匯出", systemImage: "square.and.arrow.up") }
+                .labelStyle(.titleAndIcon)
         }
     }
 

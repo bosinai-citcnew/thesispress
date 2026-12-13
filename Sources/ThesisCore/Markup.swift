@@ -205,7 +205,12 @@ public enum Markup {
     public static func guessHeadings(_ text: String) -> String {
         let lines = text.components(separatedBy: "\n")
         return lines.map { raw -> String in
-            let l = raw.trimmingCharacters(in: .whitespaces)
+            var l = raw.trimmingCharacters(in: .whitespaces)
+            // 整行粗體（很多 Word 檔用粗體當標題）先拿掉 ** 再判斷
+            if l.count > 4, l.hasPrefix("**"), l.hasSuffix("**") {
+                let inner = String(l.dropFirst(2).dropLast(2))
+                if !inner.contains("**") { l = inner.trimmingCharacters(in: .whitespaces) }
+            }
             guard !l.isEmpty, !l.hasPrefix("#"), l.count <= 40 else { return raw }
             if let t = strip(l, pattern: "^第[一二三四五六七八九十百零〇0-9]+章[\\s　:：、]*") { return "# " + t }
             if let t = strip(l, pattern: "^第[一二三四五六七八九十百零〇0-9]+節[\\s　:：、]*") { return "## " + t }

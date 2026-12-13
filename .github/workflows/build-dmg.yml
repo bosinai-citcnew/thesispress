@@ -53,10 +53,11 @@ jobs:
           "$BIN" --import out/deflated.docx out/import-deflated.txt
           grep -q "第一章" out/import-deflated.txt
           # 用 textutil 做一個 Word 檔（macOS 內建），測試從別的程式來的 docx
-          printf '<h1>第一章 緒論</h1><p>這是第一段，用來測試匯入。</p><h2>1.1 研究背景</h2><p>第二段。</p>' > rz/t.html
+          printf '<html><head><meta charset="utf-8"></head><body><h1>第一章 緒論</h1><p>這是第一段，用來測試匯入。</p><h2>1.1 研究背景</h2><p>第二段。</p></body></html>' > rz/t.html
           textutil -convert docx rz/t.html -output out/textutil.docx
           "$BIN" --import out/textutil.docx out/import-textutil.txt
           cat out/import-textutil.txt
+          grep -q "^# " out/import-textutil.txt
           for f in out/samples/*.pdf; do sips -s format png "$f" --out "${f%.pdf}-p1.png" >/dev/null || true; done
 
       - name: Check the app opens

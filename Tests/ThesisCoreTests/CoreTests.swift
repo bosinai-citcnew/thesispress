@@ -50,6 +50,7 @@ final class CoreTests: XCTestCase {
     func testGuessHeadings() {
         let s = Markup.guessHeadings("第一章 緒論\n第二節　研究目的\n一般文字")
         XCTAssertEqual(s, "# 緒論\n## 研究目的\n一般文字")
+        XCTAssertEqual(Markup.guessHeadings("**第一章 緒論**\n**1.1 研究背景**\n**重點**"), "# 緒論\n## 研究背景\n**重點**")
     }
 
     func testComposeThesisNumbering() {
@@ -114,6 +115,11 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fixed, "這部分的分析結果，顯示研究的重要性。這是資訊。")
         // 「目的的」不算重複
         XCTAssertFalse(Proofreader.check("研究目的的達成").contains { $0.kind == .repeated })
+        // 同一個詞寫兩次
+        XCTAssertEqual(Proofreader.apply(Proofreader.check("需要再確認確認。"), to: "需要再確認確認。"), "需要再確認。")
+        // 標題裡的全形空格是刻意的，不算多餘空格
+        XCTAssertFalse(Proofreader.check("第一章　緒論").contains { $0.kind == .spacing })
+        XCTAssertEqual(Proofreader.apply(Proofreader.check("本研究的目地是探討"), to: "本研究的目地是探討"), "本研究的目的是探討")
     }
 
     func testAIStyle() {
