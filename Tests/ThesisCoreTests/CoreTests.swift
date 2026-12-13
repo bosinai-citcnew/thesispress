@@ -127,7 +127,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testDocumentCodableIsLenient() throws {
-        let d = try ThesisDocument.decode(Data(#"{"body":"# 你好"}"#.utf8))
+        let d = try ThesisDocument.decode(Data(##"{"body":"# 你好"}"##.utf8))
         XCTAssertEqual(d.templateID, TemplateID.zhThesis)
         XCTAssertEqual(d.body, "# 你好")
     }
