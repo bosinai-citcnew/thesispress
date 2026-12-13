@@ -75,7 +75,7 @@ public enum Samples {
         d.keywordsEn = "generative AI, self-regulated learning, college students"
         d.abstractZh = "本研究探討大學生使用生成式人工智慧輔助學習的情形，以問卷調查 312 位學生，並訪談其中 12 位。"
         d.keywordsZh = "生成式人工智慧、自主學習、大學生"
-        d.acknowledgments = "I would like to thank my advisor, Dr. Ta-Wen Chen, for his patient guidance throughout this research."
+        d.acknowledgments = "I would like to thank my advisor, Dr. Ta-Wen Chen, for the patient guidance throughout this research."
         d.body = """
         # Introduction
         ## Background
