@@ -1,0 +1,101 @@
+name: Build DMG
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 預設什麼權限都不給，只有組裝的工作可以發布版本
+permissions: {}
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      # 不用第三方的 GitHub Action：直接用 git 取得這次要組裝的版本
+      - name: Get the source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" fetch -q --depth 1 \
+            "https://github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          git log -1 --oneline
+
+      - name: Show tools
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build
+        run: swift build -c release
+
+      - name: Test
+        run: swift test
+
+      - name: Make app and DMG
+        run: ./scripts/make-dmg.sh
+
+      - name: Render the four templates and check imports
+        run: |
+          APP="build/論文排版小幫手.app"
+          BIN="$APP/Contents/MacOS/ThesisPress"
+          mkdir -p out
+          "$BIN" --render-samples out/samples
+          # 把我們產生的 docx 用一般的壓縮方式（deflate）重新打包，測試匯入真正 Word 檔的路徑
+          mkdir -p rz && (cd rz && unzip -q ../out/samples/zh-thesis.docx && zip -q -r -X ../out/deflated.docx '[Content_Types].xml' _rels docProps word)
+          "$BIN" --import out/deflated.docx out/import-deflated.txt
+          grep -q "第一章" out/import-deflated.txt
+          # 用 textutil 做一個 Word 檔（macOS 內建），測試從別的程式來的 docx
+          printf '<h1>第一章 緒論</h1><p>這是第一段，用來測試匯入。</p><h2>1.1 研究背景</h2><p>第二段。</p>' > rz/t.html
+          textutil -convert docx rz/t.html -output out/textutil.docx
+          "$BIN" --import out/textutil.docx out/import-textutil.txt
+          cat out/import-textutil.txt
+          for f in out/samples/*.pdf; do sips -s format png "$f" --out "${f%.pdf}-p1.png" >/dev/null || true; done
+
+      - name: Check the app opens
+        run: |
+          APP="build/論文排版小幫手.app"
+          codesign -dv "$APP" 2>&1 | grep -E "flags=.*runtime"
+          "$APP/Contents/MacOS/ThesisPress" > smoke.log 2>&1 &
+          PID=$!
+          sleep 8
+          if kill -0 $PID 2>/dev/null; then echo "app is running"; kill $PID; else cat smoke.log; exit 1; fi
+          "$APP/Contents/MacOS/ThesisPress" --snapshot out/shots > shots.log 2>&1 || { cat shots.log; true; }
+          ls -la out/shots || true
+          shasum -a 256 dist/ThesisPress.dmg
+
+      - name: Save outputs to the ci-output branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d out ] || exit 0
+          cp smoke.log shots.log out/ 2>/dev/null || true
+          cd out
+          git init -q -b ci-output
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.invalid commit -qm "outputs ${GITHUB_RUN_NUMBER}"
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.extraheader="AUTHORIZATION: basic $AUTH" push -q -f "https://github.com/${GITHUB_REPOSITORY}.git" ci-output
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          SHA256="$(shasum -a 256 dist/ThesisPress.dmg | cut -d' ' -f1)"
+          VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"
+          (cd dist && shasum -a 256 ThesisPress.dmg "ThesisPress-${VERSION}.dmg" > SHA256SUMS.txt)
+          gh release create "$TAG" dist/ThesisPress.dmg "dist/ThesisPress-${VERSION}.dmg" dist/SHA256SUMS.txt \
+            --title "論文排版小幫手 ${VERSION}（第 ${GITHUB_RUN_NUMBER} 次組裝）" \
+            --notes "下載 ThesisPress.dmg，打開後把「論文排版小幫手」拖到「應用程式」。第一次打開若被擋，請到「系統設定」→「隱私權與安全性」按「強制打開」。ThesisPress.dmg 的 SHA-256：${SHA256}" \
+            --latest

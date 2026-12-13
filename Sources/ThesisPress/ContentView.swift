@@ -1,0 +1,373 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import ThesisCore
+
+enum EditorTab: String, CaseIterable, Identifiable {
+    case info = "基本資料"
+    case abstract = "摘要與誌謝"
+    case body = "內文"
+    case references = "參考文獻"
+    case appendix = "附錄"
+    case layout = "版面"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .info: return "person.text.rectangle"
+        case .abstract: return "text.quote"
+        case .body: return "doc.text"
+        case .references: return "books.vertical"
+        case .appendix: return "paperclip"
+        case .layout: return "ruler"
+        }
+    }
+}
+
+enum ActiveSheet: Identifiable {
+    case chooser, google, proofread, aiStyle
+    var id: Int { hashValue }
+}
+
+struct ContentView: View {
+    @Binding var doc: ThesisDocument
+    @StateObject private var preview = PreviewModel()
+    @State private var tab: EditorTab = .body
+    @State private var sheet: ActiveSheet?
+    @State private var message: String?
+    @State private var dropTargeted = false
+    @State private var syncing = false
+    @State private var confirmSync = false
+    private let editor = EditorController()
+
+    var body: some View {
+        HSplitView {
+            VStack(spacing: 0) {
+                Picker("", selection: $tab) {
+                    ForEach(EditorTab.allCases) { t in Text(t.rawValue).tag(t) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(10)
+                Divider()
+                Group {
+                    switch tab {
+                    case .info: InfoPanel(doc: $doc)
+                    case .abstract: AbstractPanel(doc: $doc)
+                    case .body: bodyPanel
+                    case .references: ReferencesPanel(doc: $doc)
+                    case .appendix: AppendixPanel(doc: $doc)
+                    case .layout: LayoutPanel(doc: $doc, fontName: preview.cjkFontName)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(minWidth: 460, idealWidth: 560)
+
+            VStack(spacing: 0) {
+                PDFPreview(data: preview.pdf)
+                Divider()
+                statusBar
+            }
+            .frame(minWidth: 420, idealWidth: 620)
+        }
+        .frame(minWidth: 1000, minHeight: 680)
+        .overlay(dropOverlay)
+        .onDrop(of: [UTType.fileURL], isTargeted: $dropTargeted) { providers in
+            loadURLs(providers) { urls in handleFiles(urls, at: nil) }
+            return true
+        }
+        .toolbar { toolbar }
+        .sheet(item: $sheet) { s in
+            switch s {
+            case .chooser:
+                TemplateChooser { id, withSample in
+                    if withSample {
+                        let keepAssets = doc.assets
+                        doc = Samples.document(for: id)
+                        doc.assets.merge(keepAssets) { a, _ in a }
+                    } else {
+                        doc.templateID = id
+                    }
+                    sheet = nil
+                }
+            case .google:
+                GoogleDocSheet(link: doc.googleDocURL) { result, link, replace in
+                    applyGoogle(result, link: link, replace: replace)
+                    sheet = nil
+                } onCancel: { sheet = nil }
+            case .proofread:
+                ProofreadSheet(doc: $doc, editor: editor) { range in
+                    sheet = nil
+                    tab = .body
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { editor.select(range) }
+                } onClose: { sheet = nil }
+            case .aiStyle:
+                AIStyleSheet(doc: doc) { sheet = nil }
+            }
+        }
+        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("好") { message = nil }
+        }
+        .onAppear {
+            if doc.templateID.isEmpty { sheet = .chooser }
+            preview.schedule(doc, delay: 0.05)
+        }
+        .onChange(of: doc) { newValue in preview.schedule(newValue) }
+    }
+
+    // MARK: 內文
+
+    var bodyPanel: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Button("章標題") { editor.setHeading(1) }.help("把這一行設成章標題（第一章、Chapter 1）")
+                    Button("節標題") { editor.setHeading(2) }.help("把這一行設成節標題（第一節、1.1）")
+                    Button("小節") { editor.setHeading(3) }.help("第三層標題（一、、1.1.1）")
+                    Button("一般段落") { editor.setHeading(0) }
+                    Divider().frame(height: 18)
+                    Button { editor.wrap("**") } label: { Image(systemName: "bold") }.help("粗體")
+                    Button { editor.wrap("*") } label: { Image(systemName: "italic") }.help("斜體")
+                    Divider().frame(height: 18)
+                    Button { pickImage() } label: { Label("圖片", systemImage: "photo") }
+                    Button { editor.insertLine(tableTemplate) } label: { Label("表格", systemImage: "tablecells") }
+                    Button { editor.insertLine("[換頁]") } label: { Label("換頁", systemImage: "arrow.down.doc") }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+            }
+            Divider()
+            BodyEditor(text: $doc.body, controller: editor) { urls, index in handleFiles(urls, at: index) }
+            Divider()
+            Text("提示：把 Word 檔、文字檔或圖片直接拖進來就會加到內文。一般文字每一行就是一段；藍色是標題，綠色是圖和表。")
+                .font(.caption).foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(8)
+        }
+    }
+
+    var tableTemplate: String {
+        doc.template.isChinese ? "[表] 表的名稱\n| 欄位一 | 欄位二 | 欄位三 |\n| 內容 | 內容 | 內容 |\n"
+                               : "[Table] Table Title\n| Column 1 | Column 2 | Column 3 |\n| Value | Value | Value |\n"
+    }
+
+    var statusBar: some View {
+        HStack(spacing: 10) {
+            if preview.rendering { ProgressView().controlSize(.small) }
+            Text("\(doc.template.name)・共 \(preview.pageCount) 頁")
+            if !preview.missingImages.isEmpty {
+                Label("找不到圖片：\(preview.missingImages.joined(separator: "、"))", systemImage: "exclamationmark.triangle")
+                    .foregroundColor(.orange)
+                    .lineLimit(1)
+            }
+            Spacer()
+        }
+        .font(.caption)
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .alert("重新同步 Google 文件？", isPresented: $confirmSync) {
+            Button("取代內文") { syncGoogle() }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("會用 Google 文件裡最新的內容取代目前的內文。可以用「編輯」→「還原」復原。")
+        }
+    }
+
+    @ViewBuilder var dropOverlay: some View {
+        if dropTargeted {
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
+                .background(Color.accentColor.opacity(0.06))
+                .overlay(Text("放開就會加到內文").font(.title2).padding(14).background(.regularMaterial).cornerRadius(10))
+                .padding(6)
+                .allowsHitTesting(false)
+        }
+    }
+
+    // MARK: 工具列
+
+    @ToolbarContentBuilder var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Picker("範本", selection: $doc.templateID) {
+                ForEach(ThesisTemplate.all, id: \.id) { t in Text(t.name).tag(t.id) }
+            }
+            .frame(width: 210)
+            .help("換範本：內容不變，只改排版格式")
+        }
+        ToolbarItemGroup {
+            Button { importFile() } label: { Label("匯入檔案", systemImage: "square.and.arrow.down") }
+                .help("匯入 Word、文字檔或圖片").keyboardShortcut("i", modifiers: [.command])
+            Button { sheet = .google } label: { Label("Google 文件", systemImage: "link") }
+                .help("用分享連結匯入 Google 文件")
+            if !doc.googleDocURL.isEmpty {
+                Button { confirmSync = true } label: {
+                    if syncing { ProgressView().controlSize(.small) } else { Label("重新同步", systemImage: "arrow.triangle.2.circlepath") }
+                }
+                .help("重新抓 Google 文件最新的內容").disabled(syncing)
+            }
+            Button { sheet = .proofread } label: { Label("校對", systemImage: "text.badge.checkmark") }
+                .help("找錯別字、標點和英文文法").keyboardShortcut("k", modifiers: [.command, .shift])
+            Button { sheet = .aiStyle } label: { Label("AI 風格", systemImage: "wand.and.stars") }
+                .help("粗略看看文字像不像 AI 寫的，並給修改建議")
+            Menu {
+                Button("匯出 PDF…") { exportPDF() }.keyboardShortcut("e", modifiers: [.command])
+                Button("匯出 Word（.docx）…") { exportWord() }.keyboardShortcut("e", modifiers: [.command, .shift])
+            } label: { Label("匯出", systemImage: "square.and.arrow.up") }
+        }
+    }
+
+    // MARK: 動作
+
+    func loadURLs(_ providers: [NSItemProvider], _ done: @escaping ([URL]) -> Void) {
+        var urls: [URL] = []
+        let group = DispatchGroup()
+        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            group.enter()
+            p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                defer { group.leave() }
+                if let d = item as? Data, let u = URL(dataRepresentation: d, relativeTo: nil) { urls.append(u) }
+                else if let u = item as? URL { urls.append(u) }
+            }
+        }
+        group.notify(queue: .main) { done(urls) }
+    }
+
+    /// 拖進來或選進來的檔案：圖片插入成圖，文件把內容插進內文
+    func handleFiles(_ urls: [URL], at index: Int?) {
+        var failures: [String] = []
+        var insertAt = index
+        for url in urls {
+            let ext = url.pathExtension.lowercased()
+            if Importer.imageExtensions.contains(ext) {
+                guard let (data, kind) = Importer.imageData(url) else { failures.append(url.lastPathComponent); continue }
+                var base = url.deletingPathExtension().lastPathComponent
+                if base.isEmpty { base = "image" }
+                let name = Importer.uniqueName("\(base).\(kind == "jpeg" ? "jpg" : kind)", existing: Set(doc.assets.keys))
+                doc.assets[name] = data
+                let caption = url.deletingPathExtension().lastPathComponent
+                insertText(doc.template.isChinese ? "[圖] \(name) | \(caption)" : "[Figure] \(name) | \(caption)", at: &insertAt)
+            } else {
+                do {
+                    let r = try Importer.importDocument(url, existing: Set(doc.assets.keys))
+                    for (k, v) in r.images { doc.assets[k] = v }
+                    fillTitle(r.title)
+                    insertText(r.text, at: &insertAt)
+                } catch {
+                    failures.append(error.localizedDescription)
+                }
+            }
+        }
+        tab = .body
+        if !failures.isEmpty { message = failures.joined(separator: "\n") }
+    }
+
+    func insertText(_ text: String, at index: inout Int?) {
+        let t = text.trimmingCharacters(in: .newlines)
+        guard !t.isEmpty else { return }
+        if doc.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            doc.body = t + "\n"
+            index = (doc.body as NSString).length
+            return
+        }
+        let ns = doc.body as NSString
+        if let i = index, i < ns.length {
+            // 插在拖放位置那一行的後面
+            let line = ns.lineRange(for: NSRange(location: min(i, ns.length), length: 0))
+            let at = NSMaxRange(line)
+            var piece = t + "\n"
+            if at > 0, ns.character(at: at - 1) != 10 { piece = "\n" + piece }
+            doc.body = ns.replacingCharacters(in: NSRange(location: at, length: 0), with: piece)
+            index = at + (piece as NSString).length
+        } else {
+            var b = doc.body
+            if !b.hasSuffix("\n") { b += "\n" }
+            doc.body = b + t + "\n"
+            index = nil
+        }
+    }
+
+    func fillTitle(_ title: String?) {
+        guard let t = title?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return }
+        let isCJK = t.unicodeScalars.contains { FontKit.isCJK($0) }
+        if isCJK, doc.meta.titleZh.isEmpty || doc.meta.titleZh == Samples.chinese(doc.templateID).meta.titleZh { doc.meta.titleZh = t }
+        if !isCJK, doc.meta.titleEn.isEmpty { doc.meta.titleEn = t }
+    }
+
+    func importFile() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.allowedContentTypes = (Importer.documentExtensions.union(Importer.imageExtensions)).compactMap { UTType(filenameExtension: $0) }
+        panel.message = "選擇 Word 檔、文字檔或圖片"
+        if panel.runModal() == .OK { handleFiles(panel.urls, at: nil) }
+    }
+
+    func pickImage() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = Importer.imageExtensions.compactMap { UTType(filenameExtension: $0) }
+        panel.message = "選擇要插入的圖片"
+        if panel.runModal() == .OK {
+            let index = editor.textView?.selectedRange().location
+            handleFiles(panel.urls, at: index)
+        }
+    }
+
+    func applyGoogle(_ r: ImportResult, link: String, replace: Bool) {
+        doc.googleDocURL = link
+        if replace {
+            for k in doc.assets.keys where k.hasPrefix("gdoc-img") { doc.assets.removeValue(forKey: k) }
+            doc.body = r.text + "\n"
+        } else {
+            var i: Int? = nil
+            insertText(r.text, at: &i)
+        }
+        for (k, v) in r.images { doc.assets[k] = v }
+        fillTitle(r.title)
+        tab = .body
+    }
+
+    func syncGoogle() {
+        let link = doc.googleDocURL
+        syncing = true
+        Task {
+            do {
+                let r = try await Importer.fetchGoogleDoc(link)
+                await MainActor.run { applyGoogle(r, link: link, replace: true); syncing = false; message = "已經同步成 Google 文件最新的內容。" }
+            } catch {
+                await MainActor.run { syncing = false; message = error.localizedDescription }
+            }
+        }
+    }
+
+    var baseFileName: String {
+        let t = doc.template.isChinese ? doc.meta.titleZh : doc.meta.titleEn
+        let clean = t.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        return clean.isEmpty ? "論文" : String(clean.prefix(60))
+    }
+
+    func exportPDF() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.pdf]
+        panel.nameFieldStringValue = baseFileName + ".pdf"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let (r, _) = PreviewModel.renderNow(doc)
+        do { try r.pdf.write(to: url); NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        catch { message = "存檔失敗：\(error.localizedDescription)" }
+    }
+
+    func exportWord() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "docx") ?? .data]
+        panel.nameFieldStringValue = baseFileName + ".docx"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let (r, composed) = PreviewModel.renderNow(doc)
+        let data = DocxWriter.make(composed, assets: doc.assets, pageLabels: r.pageLabels)
+        do {
+            try data.write(to: url)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+            message = "已存成 Word 檔。用 Word 打開時如果問要不要更新欄位，請按「是」，目錄頁碼就會更新。"
+        } catch { message = "存檔失敗：\(error.localizedDescription)" }
+    }
+}
