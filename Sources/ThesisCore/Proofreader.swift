@@ -32,7 +32,7 @@ public struct ProofIssue: Equatable, Identifiable {
 public enum Proofreader {
 
     /// 常見錯別字（依教育部用字）
-    public static let typos: [(String, String)] = [
+    public static let typos: [(String, String)] = ([
         ("部份", "部分"), ("身份", "身分"), ("成份", "成分"), ("份子", "分子"), ("既使", "即使"), ("即然", "既然"),
         ("在接再厲", "再接再厲"), ("再接再勵", "再接再厲"), ("一股作氣", "一鼓作氣"), ("迫不急待", "迫不及待"),
         ("按步就班", "按部就班"), ("默守成規", "墨守成規"), ("甘敗下風", "甘拜下風"), ("走頭無路", "走投無路"),
@@ -51,7 +51,7 @@ public enum Proofreader {
         ("不徑而走", "不脛而走"), ("世外桃園", "世外桃源"), ("相輔相承", "相輔相成"), ("莫明其妙", "莫名其妙"),
         ("專研", "鑽研"), ("搜尋引擊", "搜尋引擎"), ("問卷調差", "問卷調查"), ("研究方發", "研究方法"),
         ("訪淡", "訪談"), ("信效度", "信效度"), ("顯着", "顯著"), ("著重於", "著重於")
-    ].filter { $0.0 != $0.1 }
+    ] as [(String, String)]).filter { $0.0 != $0.1 }
 
     /// 常見簡體字 → 正體字（只列不會混淆的字）
     public static let simplified: [Character: Character] = [

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import UniformTypeIdentifiers
 import ThesisCore
 
@@ -36,7 +37,7 @@ struct ContentView: View {
     @State private var dropTargeted = false
     @State private var syncing = false
     @State private var confirmSync = false
-    private let editor = EditorController()
+    @State private var editor = EditorController()
 
     var body: some View {
         HSplitView {
@@ -75,7 +76,7 @@ struct ContentView: View {
             loadURLs(providers) { urls in handleFiles(urls, at: nil) }
             return true
         }
-        .toolbar { toolbar }
+        .toolbar { toolbarItems }
         .sheet(item: $sheet) { s in
             switch s {
             case .chooser:
@@ -187,7 +188,7 @@ struct ContentView: View {
 
     // MARK: 工具列
 
-    @ToolbarContentBuilder var toolbar: some ToolbarContent {
+    @ToolbarContentBuilder var toolbarItems: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
             Picker("範本", selection: $doc.templateID) {
                 ForEach(ThesisTemplate.all, id: \.id) { t in Text(t.name).tag(t.id) }
@@ -220,17 +221,21 @@ struct ContentView: View {
     // MARK: 動作
 
     func loadURLs(_ providers: [NSItemProvider], _ done: @escaping ([URL]) -> Void) {
-        var urls: [URL] = []
+        // 各檔案的回呼可能同時在不同執行緒進來，用鎖保護收集的結果
+        final class Collected { var urls: [URL] = []; let lock = NSLock() }
+        let collected = Collected()
         let group = DispatchGroup()
         for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
             group.enter()
             p.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
                 defer { group.leave() }
-                if let d = item as? Data, let u = URL(dataRepresentation: d, relativeTo: nil) { urls.append(u) }
-                else if let u = item as? URL { urls.append(u) }
+                var found: URL?
+                if let d = item as? Data, let u = URL(dataRepresentation: d, relativeTo: nil) { found = u }
+                else if let u = item as? URL { found = u }
+                if let u = found { collected.lock.lock(); collected.urls.append(u); collected.lock.unlock() }
             }
         }
-        group.notify(queue: .main) { done(urls) }
+        group.notify(queue: .main) { done(collected.urls) }
     }
 
     /// 拖進來或選進來的檔案：圖片插入成圖，文件把內容插進內文

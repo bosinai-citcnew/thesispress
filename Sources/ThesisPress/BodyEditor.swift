@@ -99,7 +99,7 @@ struct BodyEditor: NSViewRepresentable {
         let tv = DropTextView(usingTextLayoutManager: false)
         tv.minSize = NSSize(width: 0, height: 0)
         tv.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
-        tv.textContainer?.containerSize = NSSize(width: 400, height: CGFloat.greatestFiniteMagnitude)
+        tv.textContainer?.size = NSSize(width: 400, height: CGFloat.greatestFiniteMagnitude)
         tv.isRichText = false
         tv.allowsUndo = true
         tv.isAutomaticQuoteSubstitutionEnabled = false

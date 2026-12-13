@@ -16,6 +16,7 @@ struct ThesisPressApp: App {
 }
 
 @main
+@MainActor
 enum Entry {
     static func main() {
         let args = CommandLine.arguments
@@ -34,6 +35,7 @@ enum Entry {
 }
 
 /// 說明視窗
+@MainActor
 enum HelpWindow {
     static var window: NSWindow?
     static func show() {
@@ -65,7 +67,7 @@ struct HelpView: View {
                 }
                 Divider()
                 Text("內文的寫法").font(.headline)
-                Text("""
+                Text(verbatim: """
                 # 第一章　緒論          → 章
                 ## 第一節　研究背景     → 節
                 ### 一、小標題          → 第三層
@@ -90,6 +92,7 @@ struct HelpView: View {
 }
 
 /// CI 用的自我檢查：把四個範本的範例排成 PDF 和 Word，檢查匯入
+@MainActor
 enum SelfTest {
     static func chartPNG() -> Data {
         let size = NSSize(width: 800, height: 450)
@@ -184,6 +187,7 @@ enum SelfTest {
 }
 
 /// CI 用：把主要畫面畫成圖片，確認版面正常
+@MainActor
 enum Snapshot {
     final class Holder: ObservableObject { @Published var doc: ThesisDocument; init(_ d: ThesisDocument) { doc = d } }
 
@@ -203,7 +207,12 @@ enum Snapshot {
         content.cacheDisplay(in: content.bounds, to: rep)
         if let png = rep.representation(using: .png, properties: [:]) { try? png.write(to: url) }
         // 也用系統截圖抓整個視窗（含 PDF 預覽）
-        if let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber), [.boundsIgnoreFraming]) {
+        // CGWindowListCreateImage 在新版 SDK 已標成淘汰，直接呼叫可能編譯不過；改成執行時再找這個函式
+        typealias WindowCapture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        if let lib = dlopen("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY),
+           let sym = dlsym(lib, "CGWindowListCreateImage"),
+           let cg = unsafeBitCast(sym, to: WindowCapture.self)(CGRect.null, 8 /* optionIncludingWindow */,
+                                                                CGWindowID(w.windowNumber), 1 /* boundsIgnoreFraming */)?.takeRetainedValue() {
             let r = NSBitmapImageRep(cgImage: cg)
             if let png = r.representation(using: .png, properties: [:]) {
                 try? png.write(to: url.deletingPathExtension().appendingPathExtension("window.png"))

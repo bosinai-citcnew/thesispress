@@ -404,7 +404,7 @@ final class PDFRenderer {
         let att = NSTextAttachment()
         att.image = img
         att.bounds = CGRect(x: 0, y: 0, width: w * scale, height: h * scale)
-        let s = NSMutableAttributedString(attachment: att)
+        let s = NSMutableAttributedString(attributedString: NSAttributedString(attachment: att))
         s.addAttributes([.paragraphStyle: p, .tpKeepWithNext: true], range: NSRange(location: 0, length: s.length))
         out.append(s)
         append(out, "\n", size: t.bodySize, para: p, extra: [.tpKeepWithNext: true])

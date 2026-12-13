@@ -129,8 +129,8 @@ public enum AIStyle {
 
         let sentenceList = splitSentences(text)
         let lengths = sentenceList.map { Double(sentenceLength($0)) }.filter { $0 > 0 }
-        let mean = lengths.isEmpty ? 0 : lengths.reduce(0, +) / Double(lengths.count)
-        let variance = lengths.isEmpty ? 0 : lengths.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(lengths.count)
+        let mean: Double = lengths.isEmpty ? 0 : lengths.reduce(0, +) / Double(lengths.count)
+        let variance: Double = lengths.isEmpty ? 0 : lengths.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(lengths.count)
         let cv = mean > 0 ? sqrt(variance) / mean : 0
 
         var trans = 0, specific = 0, firstPerson = 0
