@@ -24,7 +24,7 @@ enum EditorTab: String, CaseIterable, Identifiable {
 }
 
 enum ActiveSheet: Identifiable {
-    case chooser, google, proofread, aiStyle
+    case chooser, google, proofread, aiStyle, cite
     var id: Int { hashValue }
 }
 
@@ -38,6 +38,11 @@ struct ContentView: View {
     @State private var syncing = false
     @State private var confirmSync = false
     @State private var editor = EditorController()
+
+    init(doc: Binding<ThesisDocument>, initialTab: EditorTab = .body) {
+        _doc = doc
+        _tab = State(initialValue: initialTab)
+    }
 
     var body: some View {
         HSplitView {
@@ -54,7 +59,7 @@ struct ContentView: View {
                     case .info: InfoPanel(doc: $doc)
                     case .abstract: AbstractPanel(doc: $doc)
                     case .body: bodyPanel
-                    case .references: ReferencesPanel(doc: $doc)
+                    case .references: ReferencesPanel(doc: $doc) { importFile(references: true) }
                     case .appendix: AppendixPanel(doc: $doc)
                     case .layout: LayoutPanel(doc: $doc, fontName: preview.cjkFontName)
                     }
@@ -103,6 +108,14 @@ struct ContentView: View {
                 } onClose: { sheet = nil }
             case .aiStyle:
                 AIStyleSheet(doc: doc) { sheet = nil }
+            case .cite:
+                CitePickerSheet(sources: doc.sources, chineseDoc: doc.template.isChinese) { markup in
+                    sheet = nil
+                    DispatchQueue.main.async { editor.insertCitation(markup, chinese: doc.template.isChinese) }
+                } onAddSources: {
+                    sheet = nil
+                    tab = .references
+                } onCancel: { sheet = nil }
             }
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -132,6 +145,10 @@ struct ContentView: View {
                     Button { pickImage() } label: { Label("圖片", systemImage: "photo") }
                     Button { editor.insertLine(tableTemplate) } label: { Label("表格", systemImage: "tablecells") }
                     Button { editor.insertLine("[換頁]") } label: { Label("換頁", systemImage: "arrow.down.doc") }
+                    Divider().frame(height: 18)
+                    Button { sheet = .cite } label: { Label("引用", systemImage: "quote.opening") }
+                        .help("從文獻庫插入引用，參考文獻會自動產生").keyboardShortcut("r", modifiers: [.command, .shift])
+                    outlineMenu
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -139,9 +156,10 @@ struct ContentView: View {
                 .padding(.vertical, 6)
             }
             Divider()
-            BodyEditor(text: $doc.body, controller: editor) { urls, index in handleFiles(urls, at: index) }
+            BodyEditor(text: $doc.body, controller: editor, onDropFiles: { urls, index in handleFiles(urls, at: index) },
+                       onPasteImage: { data, index in pasteImage(data, at: index) })
             Divider()
-            Text("提示：把 Word 檔、文字檔或圖片直接拖進來就會加到內文。一般文字每一行就是一段；藍色是標題，綠色是圖和表。")
+            Text("提示：從 Word、Google 文件或網頁複製貼上，標題和粗體會一起轉過來；圖片可以直接拖進來或貼上。藍色是標題，綠色是圖和表，紫色是引用。")
                 .font(.caption).foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
@@ -156,7 +174,13 @@ struct ContentView: View {
     var statusBar: some View {
         HStack(spacing: 10) {
             if preview.rendering { ProgressView().controlSize(.small) }
-            Text("\(doc.template.name)・共 \(preview.pageCount) 頁")
+            Text("\(doc.template.name)・共 \(preview.pageCount) 頁・\(wordCount)")
+            if !preview.missingCitations.isEmpty {
+                Label("找不到文獻：\(preview.missingCitations.joined(separator: "、"))", systemImage: "exclamationmark.triangle")
+                    .foregroundColor(.orange)
+                    .lineLimit(1)
+                    .help("內文寫了這些引用代號，但文獻庫裡沒有。到「參考文獻」分頁新增，或改成正確的代號。")
+            }
             if !preview.missingImages.isEmpty {
                 Label("找不到圖片：\(preview.missingImages.joined(separator: "、"))", systemImage: "exclamationmark.triangle")
                     .foregroundColor(.orange)
@@ -180,7 +204,7 @@ struct ContentView: View {
             RoundedRectangle(cornerRadius: 12)
                 .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8]))
                 .background(Color.accentColor.opacity(0.06))
-                .overlay(Text("放開就會加到內文").font(.title2).padding(14).background(.regularMaterial).cornerRadius(10))
+                .overlay(Text("放開就會加到內文（.bib、.ris 文獻檔會加到文獻庫）").font(.title2).padding(14).background(.regularMaterial).cornerRadius(10))
                 .padding(6)
                 .allowsHitTesting(false)
         }
@@ -247,8 +271,20 @@ struct ContentView: View {
     func handleFiles(_ urls: [URL], at index: Int?) {
         var failures: [String] = []
         var insertAt = index
+        var addedSources = 0
+        var gotBodyContent = false
         for url in urls {
             let ext = url.pathExtension.lowercased()
+            if Importer.referenceExtensions.contains(ext) {
+                guard let data = try? Data(contentsOf: url), let text = Importer.decodeText(data) else {
+                    failures.append("讀不出「\(url.lastPathComponent)」。"); continue
+                }
+                let found = SourceImport.parse(text)
+                if found.isEmpty { failures.append("「\(url.lastPathComponent)」裡沒有讀到文獻。請確認是 BibTeX、RIS 或 CSL JSON 格式。"); continue }
+                addedSources += SourceKeys.add(found, to: &doc.sources).count
+                continue
+            }
+            gotBodyContent = true
             if Importer.imageExtensions.contains(ext) {
                 guard let (data, kind) = Importer.imageData(url) else { failures.append(url.lastPathComponent); continue }
                 var base = url.deletingPathExtension().lastPathComponent
@@ -268,8 +304,59 @@ struct ContentView: View {
                 }
             }
         }
-        tab = .body
-        if !failures.isEmpty { message = failures.joined(separator: "\n") }
+        if gotBodyContent { tab = .body } else if addedSources > 0 { tab = .references }
+        var notes = failures
+        if addedSources > 0 { notes.insert("已經把 \(addedSources) 筆文獻加進文獻庫。到內文按「引用」就能插入。", at: 0) }
+        if !notes.isEmpty { message = notes.joined(separator: "\n") }
+    }
+
+    /// 貼上的圖片：存成圖檔，插入一行 [圖]
+    func pasteImage(_ data: Data, at index: Int) {
+        let name = Importer.uniqueName("pasted-image.png", existing: Set(doc.assets.keys))
+        doc.assets[name] = data
+        var i: Int? = index
+        insertText(doc.template.isChinese ? "[圖] \(name) | 圖說" : "[Figure] \(name) | Caption", at: &i)
+    }
+
+    /// 內文字數：中文算字，英文算詞
+    var wordCount: String {
+        var plain = 0, words = 0
+        for line in doc.body.components(separatedBy: "\n") {
+            let l = line.trimmingCharacters(in: .whitespaces)
+            if l.hasPrefix("[圖]") || l.hasPrefix("[表]") || l.hasPrefix("|") || l.lowercased().hasPrefix("[figure]") || l.lowercased().hasPrefix("[table]") { continue }
+            let text = l.replacingOccurrences(of: "\\[-?@[^\\]]*\\]", with: "", options: .regularExpression)
+            plain += text.unicodeScalars.filter { FontKit.isCJK($0) }.count
+            words += text.split { !($0.isLetter || $0.isNumber) || ($0.unicodeScalars.first.map { FontKit.isCJK($0) } ?? false) }.count
+        }
+        return doc.template.isChinese ? "內文約 \(plain + words) 字" : "\(words) words"
+    }
+
+    /// 內文的章節，給「跳到」選單用
+    var outline: [(level: Int, title: String, location: Int)] {
+        var out: [(Int, String, Int)] = []
+        let ns = doc.body as NSString
+        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: [.byLines]) { line, range, _, _ in
+            guard let l = line, l.hasPrefix("#") else { return }
+            let level = l.prefix { $0 == "#" }.count
+            let title = l.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
+            if level <= 3, !title.isEmpty { out.append((level, title, range.location)) }
+        }
+        return out.map { (level: $0.0, title: $0.1, location: $0.2) }
+    }
+
+    var outlineMenu: some View {
+        Menu {
+            let items = outline
+            if items.isEmpty { Text("還沒有標題") }
+            ForEach(Array(items.enumerated()), id: \.offset) { _, h in
+                Button(String(repeating: "　", count: h.level - 1) + h.title) {
+                    let ns = doc.body as NSString
+                    editor.select(ns.lineRange(for: NSRange(location: h.location, length: 0)))
+                }
+            }
+        } label: { Label("跳到", systemImage: "list.bullet.indent") }
+            .help("跳到某一章或某一節")
+            .fixedSize()
     }
 
     func insertText(_ text: String, at index: inout Int?) {
@@ -304,12 +391,15 @@ struct ContentView: View {
         if !isCJK, doc.meta.titleEn.isEmpty { doc.meta.titleEn = t }
     }
 
-    func importFile() {
+    func importFile(references: Bool = false) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.allowedContentTypes = (Importer.documentExtensions.union(Importer.imageExtensions)).compactMap { UTType(filenameExtension: $0) }
-        panel.message = "選擇 Word 檔、文字檔或圖片"
+        let exts = references ? Importer.referenceExtensions
+                              : Importer.documentExtensions.union(Importer.imageExtensions).union(Importer.referenceExtensions)
+        panel.allowedContentTypes = exts.compactMap { UTType(filenameExtension: $0) }
+        panel.message = references ? "選擇文獻檔（Zotero、EndNote、Mendeley、Google 學術匯出的 .bib、.ris 或 .json）"
+                                   : "選擇 Word 檔、文字檔、圖片或文獻檔"
         if panel.runModal() == .OK { handleFiles(panel.urls, at: nil) }
     }
 

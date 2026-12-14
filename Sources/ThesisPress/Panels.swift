@@ -71,23 +71,6 @@ struct AbstractPanel: View {
     }
 }
 
-struct ReferencesPanel: View {
-    @Binding var doc: ThesisDocument
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("參考文獻").font(.headline)
-            Text("一行一筆，照 APA 等格式寫好就行。排版時會自動加上懸掛縮排；預設中文依筆畫、英文依字母排序（可在「版面」關掉）。")
-                .font(.caption).foregroundColor(.secondary)
-            TextEditor(text: $doc.references)
-                .font(.system(size: 13))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
-            Text("共 \(doc.referenceEntries.count) 筆").font(.caption).foregroundColor(.secondary)
-        }
-        .padding(16)
-    }
-}
-
 struct AppendixPanel: View {
     @Binding var doc: ThesisDocument
 

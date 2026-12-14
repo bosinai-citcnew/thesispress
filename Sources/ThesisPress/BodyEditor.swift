@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import ThesisCore
 
 /// 讓工具列按鈕可以操作編輯區（設成章標題、插入圖表、選取某段文字）
 final class EditorController {
@@ -50,6 +51,21 @@ final class EditorController {
         tv.setSelectedRange(NSRange(location: r.location + (mark as NSString).length, length: (selected as NSString).length))
     }
 
+    /// 在游標位置插入引用。英文論文前面補一個空格。
+    func insertCitation(_ markup: String, chinese: Bool) {
+        guard let tv = textView, !markup.isEmpty else { return }
+        tv.window?.makeFirstResponder(tv)
+        let r = tv.selectedRange()
+        let ns = tv.string as NSString
+        var s = markup
+        if !chinese, r.location > 0, r.location <= ns.length {
+            let prev = ns.substring(with: NSRange(location: r.location - 1, length: 1))
+            if prev != " " && prev != "\n" && prev != "(" { s = " " + s }
+        }
+        replace(r, with: s, select: false)
+        tv.setSelectedRange(NSRange(location: r.location + (s as NSString).length, length: 0))
+    }
+
     func select(_ range: NSRange) {
         guard let tv = textView, NSMaxRange(range) <= (tv.string as NSString).length else { return }
         tv.window?.makeFirstResponder(tv)
@@ -71,6 +87,29 @@ final class EditorController {
 /// 可以把檔案拖進來的文字框
 final class DropTextView: NSTextView {
     var onDropFiles: (([URL], Int) -> Void)?
+    var onPasteImage: ((Data, Int) -> Void)?
+
+    /// 從 Word、Google 文件、網頁貼上時，把標題、粗體、清單、表格轉成標記；只有圖片時插入成圖
+    override func paste(_ sender: Any?) {
+        let pb = NSPasteboard.general
+        if let md = RichText.markup(from: pb), !md.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            insertText(md, replacementRange: selectedRange())
+            return
+        }
+        let hasText = pb.availableType(from: [.string]) != nil
+        if !hasText, let handler = onPasteImage, let img = NSImage(pasteboard: pb),
+           let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+           let png = rep.representation(using: .png, properties: [:]) {
+            handler(png, selectedRange().location)
+            return
+        }
+        if hasText, let plain = pb.string(forType: .string), plain.contains("\n") {
+            // 純文字也幫忙認出「第一章」這類標題
+            insertText(Markup.guessHeadings(plain), replacementRange: selectedRange())
+            return
+        }
+        super.paste(sender)
+    }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let pb = sender.draggingPasteboard
@@ -90,6 +129,7 @@ struct BodyEditor: NSViewRepresentable {
     let controller: EditorController
     var fontSize: CGFloat = 14
     var onDropFiles: ([URL], Int) -> Void
+    var onPasteImage: (Data, Int) -> Void = { _, _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -116,6 +156,7 @@ struct BodyEditor: NSViewRepresentable {
         tv.delegate = context.coordinator
         tv.string = text
         tv.onDropFiles = onDropFiles
+        tv.onPasteImage = onPasteImage
         scroll.documentView = tv
         scroll.hasVerticalScroller = true
         controller.textView = tv
@@ -127,6 +168,7 @@ struct BodyEditor: NSViewRepresentable {
         guard let tv = scroll.documentView as? DropTextView else { return }
         context.coordinator.parent = self
         tv.onDropFiles = onDropFiles
+        tv.onPasteImage = onPasteImage
         controller.textView = tv
         if tv.string != text {
             let sel = tv.selectedRange()
@@ -147,6 +189,8 @@ struct BodyEditor: NSViewRepresentable {
             highlight(tv)
         }
 
+        static let citeRegex = try! NSRegularExpression(pattern: "\\[-?@[^\\[\\]\\n]+\\]|(?<![A-Za-z0-9_\\[\\-@.])@[A-Za-z][A-Za-z0-9_:\\-]*[0-9][a-z]?")
+
         func highlight(_ tv: NSTextView) {
             guard let lm = tv.layoutManager else { return }
             let ns = tv.string as NSString
@@ -163,6 +207,10 @@ struct BodyEditor: NSViewRepresentable {
                 else if l == "[換頁]" { color = .systemOrange }
                 if let c = color { lm.addTemporaryAttribute(.foregroundColor, value: c, forCharacterRange: range) }
                 if let b = bg { lm.addTemporaryAttribute(.backgroundColor, value: b, forCharacterRange: range) }
+            }
+            // 引用 [@代號] 用紫色
+            for m in Self.citeRegex.matches(in: tv.string, range: all) {
+                lm.addTemporaryAttribute(.foregroundColor, value: NSColor.systemPurple, forCharacterRange: m.range)
             }
         }
     }

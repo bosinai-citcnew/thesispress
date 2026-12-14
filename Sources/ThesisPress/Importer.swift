@@ -26,6 +26,8 @@ struct ImportResult {
 
 enum Importer {
     static let documentExtensions: Set<String> = ["docx", "doc", "rtf", "txt", "md", "markdown", "text", "odt", "html", "htm"]
+    /// 文獻檔：BibTeX、RIS、Zotero 的 CSL JSON、PubMed 的 .nbib（RIS 格式）
+    static let referenceExtensions: Set<String> = ["bib", "bibtex", "ris", "json", "nbib", "enw"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "tif", "tiff", "heic", "bmp", "pdf"]
 
     /// 解開 ZIP 裡用 deflate 壓縮的資料
@@ -80,7 +82,8 @@ enum Importer {
         guard let a = try? NSAttributedString(url: url, options: [:], documentAttributes: &attrs) else {
             throw ImportError.unreadable(name)
         }
-        let text = a.string.replacingOccurrences(of: "\u{2028}", with: "\n").replacingOccurrences(of: "\u{0C}", with: "\n[換頁]\n")
+        // 保留標題、粗體、斜體、清單和表格
+        let text = RichText.markup(a).replacingOccurrences(of: "\u{0C}", with: "\n[換頁]\n")
         return ImportResult(text: Markup.guessHeadings(text), images: [:], title: nil)
     }
 

@@ -26,6 +26,9 @@ enum Entry {
         if let i = args.firstIndex(of: "--import"), i + 2 < args.count {
             exit(SelfTest.importFile(URL(fileURLWithPath: args[i + 1]), to: URL(fileURLWithPath: args[i + 2])))
         }
+        if let i = args.firstIndex(of: "--lookup"), i + 1 < args.count {
+            exit(SelfTest.lookup(to: URL(fileURLWithPath: args[i + 1])))
+        }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             Snapshot.run(to: URL(fileURLWithPath: args[i + 1]))
             exit(0)
@@ -61,9 +64,10 @@ struct HelpView: View {
                     Text("1. 開新檔案，選一個範本（中文學位論文、中文期刊、英文學位論文、英文 APA）。")
                     Text("2. 把 Word 檔、文字檔或圖片拖進「內文」，或按「匯入檔案」；Google 文件用「Google 文件」按鈕貼上分享連結。")
                     Text("3. 選一行，按「章標題」「節標題」設定層級。章節編號、目錄、圖表目錄和頁碼都會自動產生。")
-                    Text("4. 在「基本資料」填題目、姓名、學校，封面就會出現；「摘要與誌謝」「參考文獻」各有自己的分頁。")
-                    Text("5. 按「校對」找錯別字和英文文法，按「AI 風格」看看文字像不像 AI 寫的並拿到修改建議。")
-                    Text("6. 右邊是即時預覽。完成後按「匯出」存成 PDF 或 Word。")
+                    Text("4. 在「基本資料」填題目、姓名、學校，封面就會出現；「摘要與誌謝」有自己的分頁。")
+                    Text("5. 文獻：到「參考文獻」分頁貼上 DOI、ISBN 或標題自動帶出資料，或匯入 Zotero、EndNote、Google 學術的 .bib／.ris 檔。在內文按「引用」插入，參考文獻清單會照範本格式自動排好。")
+                    Text("6. 按「校對」找錯別字和英文文法，按「AI 風格」看看文字像不像 AI 寫的並拿到修改建議。")
+                    Text("7. 右邊是即時預覽。完成後按「匯出」存成 PDF 或 Word。")
                 }
                 Divider()
                 Text("內文的寫法").font(.headline)
@@ -80,6 +84,10 @@ struct HelpView: View {
                 | 欄位一 | 欄位二 |
                 | 內容 | 內容 |
                 [換頁]
+                [@wang2024]            →（王小明，2024）
+                [@wang2024, 頁 12]     →（王小明，2024，頁 12）
+                [@wang2024; @lee2023]  → 一次引用兩篇
+                @wang2024              → 王小明（2024），當句子主詞
                 """)
                 .font(.system(.body, design: .monospaced))
                 Text("章節編號（第一章、第一節、1.1）由範本自動加上；如果你已經自己寫了編號，也會照用不重複。")
@@ -157,6 +165,15 @@ enum SelfTest {
                 log += "docx re-import: \(back.body.count) chars, \(back.images.count) images\n"
             } else { log += "docx re-import FAILED\n"; failed = true }
 
+            let refs = composed.flows.flatMap { $0.items }.compactMap { item -> String? in
+                if case .reference(let s) = item { return s }; return nil
+            }
+            log += "references (\(refs.count)):\n" + refs.map { "  \($0)\n" }.joined()
+            log += "missing citations: \(composed.missingCitations)\n"
+            if !composed.missingCitations.isEmpty || refs.count < 3 { failed = true; log += "FAIL citations\n" }
+            let resolvedBody = Citations.resolve(doc).document.body
+            log += "body with citations:\n" + resolvedBody.components(separatedBy: "\n").filter { $0.contains("(") || $0.contains("（") }.map { "  \($0)\n" }.joined()
+
             let proof = Proofreader.check(doc.body) + EnglishChecker.check(doc.body)
             log += "proofread issues: \(proof.count)\n"
             for p in proof.prefix(8) { log += "  [\(p.kind.rawValue)] \(p.original) → \(p.replacement ?? "-")  \(p.message)\n" }
@@ -169,6 +186,35 @@ enum SelfTest {
         try? log.write(to: dir.appendingPathComponent("report.txt"), atomically: true, encoding: .utf8)
         print(log)
         return failed ? 1 : 0
+    }
+
+    /// 上網查文獻（DOI、Crossref 標題搜尋、ISBN），結果寫到檔案
+    static func lookup(to out: URL) -> Int32 {
+        _ = NSApplication.shared
+        final class Box { var text = ""; var done = false; var ok = 0 }
+        let box = Box()
+        let queries = ["10.1207/s15430421tip4102_2", "Becoming a self-regulated learner: An overview", "9780262035613"]
+        Task.detached {
+            var text = ""
+            var ok = 0
+            for q in queries {
+                text += "== \(q)  [\(SourceLookup.classify(q))]\n"
+                do {
+                    let found = try await SourceLookup.search(q)
+                    ok += 1
+                    for s in found.prefix(3) { text += "  \(Cite.reference(s))\n" }
+                } catch {
+                    text += "  ERROR: \(error.localizedDescription)\n"
+                }
+            }
+            let t = text, n = ok
+            await MainActor.run { box.text = t; box.ok = n; box.done = true }
+        }
+        let deadline = Date().addingTimeInterval(90)
+        while !box.done && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        try? box.text.write(to: out, atomically: true, encoding: .utf8)
+        print(box.text)
+        return box.ok > 0 ? 0 : 1
     }
 
     static func importFile(_ url: URL, to out: URL) -> Int32 {
@@ -193,7 +239,8 @@ enum Snapshot {
 
     struct Root: View {
         @ObservedObject var holder: Holder
-        var body: some View { ContentView(doc: $holder.doc) }
+        var tab: EditorTab = .body
+        var body: some View { ContentView(doc: $holder.doc, initialTab: tab) }
     }
 
     static func capture(_ view: NSView, size: NSSize, wait: Double, to url: URL) {
@@ -244,6 +291,17 @@ enum Snapshot {
                                                            onSelect: { _ in }, onClose: {})),
                     size: NSSize(width: 680, height: 560), wait: 3, to: dir.appendingPathComponent("proof-\(id).png"))
         }
+        // 文獻庫、引用、查詢、編輯
+        var zh = Samples.document(for: TemplateID.zhThesis)
+        zh.assets["chart.png"] = SelfTest.chartPNG()
+        capture(NSHostingView(rootView: Root(holder: Holder(zh), tab: .references)), size: NSSize(width: 1280, height: 820), wait: 5,
+                to: dir.appendingPathComponent("references-zh.png"))
+        capture(NSHostingView(rootView: CitePickerSheet(sources: zh.sources, chineseDoc: true, onInsert: { _ in }, onAddSources: {}, onCancel: {})),
+                size: NSSize(width: 600, height: 560), wait: 2, to: dir.appendingPathComponent("cite-picker.png"))
+        capture(NSHostingView(rootView: SourceLookupSheet(existing: [], onAdd: { _ in }, onClose: {})),
+                size: NSSize(width: 620, height: 420), wait: 1, to: dir.appendingPathComponent("lookup.png"))
+        capture(NSHostingView(rootView: SourceEditorSheet(original: zh.sources.first, library: zh.sources, chineseDoc: true, onSave: { _ in }, onCancel: {})),
+                size: NSSize(width: 600, height: 720), wait: 1, to: dir.appendingPathComponent("source-editor.png"))
         capture(NSHostingView(rootView: TemplateChooser { _, _ in }), size: NSSize(width: 620, height: 520), wait: 2,
                 to: dir.appendingPathComponent("chooser.png"))
         capture(NSHostingView(rootView: GoogleDocSheet(link: "", onImport: { _, _, _ in }, onCancel: {})),

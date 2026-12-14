@@ -54,11 +54,16 @@ public struct ComposedDocument: Equatable {
     public var tables: [ListEntry]
     /// 內文用到、但找不到的圖片名稱
     public var missingAssets: [String]
+    /// 內文寫了 [@代號]、但文獻庫裡沒有的代號
+    public var missingCitations: [String] = []
 }
 
 public enum Composer {
 
-    public static func compose(_ doc: ThesisDocument) -> ComposedDocument {
+    public static func compose(_ original: ThesisDocument) -> ComposedDocument {
+        // 先把 [@代號] 換成引用文字，並把文獻庫排進參考文獻
+        let cited = Citations.resolve(original)
+        let doc = cited.document
         let t = doc.template
         var c = Context(t: t, doc: doc)
         switch t.layout {
@@ -67,7 +72,7 @@ public enum Composer {
         case .apaManuscript: c.composeAPA()
         }
         return ComposedDocument(template: t, flows: c.flows, toc: c.toc, figures: c.figures,
-                                tables: c.tables, missingAssets: c.missing)
+                                tables: c.tables, missingAssets: c.missing, missingCitations: cited.missingKeys)
     }
 
     /// 依範本排序參考文獻：中文在前（依 Unicode 大致為筆畫／部首順序），英文依字母
@@ -80,8 +85,10 @@ public enum Composer {
         let zh = refs.filter { isCJK($0) }
         let en = refs.filter { !isCJK($0) }
         let loc = Locale(identifier: "zh_Hant_TW@collation=stroke")
-        let zhSorted = zh.sorted { $0.compare($1, options: [], range: nil, locale: loc) == .orderedAscending }
-        let enSorted = en.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        // 比較時不管斜體記號
+        func k(_ s: String) -> String { s.replacingOccurrences(of: "\\*", with: "*").replacingOccurrences(of: "*", with: "") }
+        let zhSorted = zh.sorted { k($0).compare(k($1), options: [], range: nil, locale: loc) == .orderedAscending }
+        let enSorted = en.sorted { k($0).localizedCaseInsensitiveCompare(k($1)) == .orderedAscending }
         return template.isChinese ? zhSorted + enSorted : enSorted + zhSorted
     }
 

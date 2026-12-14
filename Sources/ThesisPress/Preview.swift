@@ -9,6 +9,7 @@ final class PreviewModel: ObservableObject {
     @Published var pageCount = 0
     @Published var rendering = false
     @Published var missingImages: [String] = []
+    @Published var missingCitations: [String] = []
     @Published var cjkFontName = ""
     var pageLabels: [String: String] = [:]
 
@@ -32,6 +33,7 @@ final class PreviewModel: ObservableObject {
                 self.pageCount = result.pageCount
                 self.pageLabels = result.pageLabels
                 self.missingImages = composed.missingAssets
+                self.missingCitations = composed.missingCitations
                 self.cjkFontName = font
                 self.rendering = false
             }

@@ -32,15 +32,16 @@ public enum Samples {
         d.body = """
         # 緒論
         ## 研究背景與動機
-        近年來，生成式人工智慧工具快速普及，許多大學生開始用它來整理筆記、查詢概念與練習寫作（王小明，2024）。
-        然而，學生如何使用這些工具、使用後是否真的學得更好，目前的研究仍然有限。
+        近年來，生成式人工智慧工具快速普及，許多大學生開始用它來整理筆記、查詢概念與練習寫作[@wang2024]。
+        @lin2023 的調查也指出，多數學生會用這類工具整理筆記，但很少回頭檢查答案是否正確。
+        然而，學生如何使用這些工具、使用後是否真的學得更好，目前的研究仍然有限 [@lin2023; @lee2023, p. 12]。
         ## 研究目的
         本研究的目的如下：
         1. 了解大學生使用生成式人工智慧的頻率與目的。
         2. 探討使用頻率與學習成效之間的關係。
         # 文獻探討
         ## 自主學習
-        自主學習是指學習者能夠設定目標、選擇策略並監控自己的學習歷程（Zimmerman, 2002）。
+        自主學習是指學習者能夠設定目標、選擇策略並監控自己的學習歷程 [@zimmerman2002]。
         [表] 受試者基本資料
         | 項目 | 人數 | 百分比 |
         | 男 | 150 | 48.1% |
@@ -51,10 +52,7 @@ public enum Samples {
         # 結論與建議
         研究結果顯示，適度且有目的地使用生成式人工智慧，與較佳的學習成效有關。
         """
-        d.references = """
-        王小明（2024）。生成式人工智慧與高等教育。教育研究月刊，350，45-60。
-        Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70.
-        """
+        d.sources = [wangZh, linZh, zimmerman, leeBook]
         return d
     }
 
@@ -79,13 +77,14 @@ public enum Samples {
         d.body = """
         # Introduction
         ## Background
-        Generative AI tools have spread quickly on campus, and many students now use them to take notes, look up concepts, and practice writing (Wang, 2024).
-        However, little is known about how students actually use these tools and whether they learn better as a result.
+        Generative AI tools have spread quickly on campus, and many students now use them to take notes, look up concepts, and practice writing [@wang2024].
+        @lee2023 argued that AI tutors work best when students still plan and check their own work.
+        However, little is known about how students actually use these tools and whether they learn better as a result [@wang2024; @lee2023, p. 12].
         ## Research Questions
         1. How often and for what purposes do college students use generative AI?
         2. How is frequency of use related to learning outcomes?
         # Literature Review
-        Self-regulated learners set goals, choose strategies, and monitor their own progress (Zimmerman, 2002).
+        Self-regulated learners set goals, choose strategies, and monitor their own progress [@zimmerman2002].
         [Table] Participant Demographics
         | Group | n | % |
         | Male | 150 | 48.1 |
@@ -95,11 +94,33 @@ public enum Samples {
         # Conclusion
         Purposeful, moderate use of generative AI was associated with better learning outcomes.
         """
-        d.references = """
-        Wang, H.-M. (2024). Generative AI in higher education. *Journal of Educational Research, 350*, 45–60.
-        Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70.
-        """
+        d.sources = [wangEn, zimmerman, leeBook]
         if id == TemplateID.enAPA { d.acknowledgments = "" }
         return d
     }
+
+    // 範例文獻（除了 Zimmerman 那篇，其他都是虛構的）
+
+    static let zimmerman = Source(
+        key: "zimmerman2002", type: .article, authors: [Person(family: "Zimmerman", given: "Barry J.")],
+        year: "2002", title: "Becoming a self-regulated learner: An overview", container: "Theory Into Practice",
+        volume: "41", issue: "2", pages: "64–70", doi: "10.1207/s15430421tip4102_2")
+
+    static let wangZh = Source(
+        key: "wang2024", type: .article, authors: [Person(family: "王小明")],
+        year: "2024", title: "生成式人工智慧與高等教育", container: "教育研究月刊", volume: "350", pages: "45-60")
+
+    static let wangEn = Source(
+        key: "wang2024", type: .article, authors: [Person(family: "Wang", given: "Hsiao-Ming")],
+        year: "2024", title: "Generative AI in higher education", container: "Journal of Educational Research",
+        volume: "350", pages: "45–60")
+
+    static let linZh = Source(
+        key: "lin2023", type: .article,
+        authors: [Person(family: "林美玲"), Person(family: "張志豪"), Person(family: "陳怡君")],
+        year: "2023", title: "大學生使用聊天機器人學習的調查", container: "數位學習期刊", volume: "12", issue: "3", pages: "1-20")
+
+    static let leeBook = Source(
+        key: "lee2023", type: .book, authors: [Person(family: "Lee", given: "Kim"), Person(family: "Park", given: "Soo-Jin")],
+        year: "2023", title: "Learning with AI tutors: A practical guide", publisher: "Example Press", edition: "2")
 }

@@ -13,8 +13,10 @@ public struct ThesisDocument: Codable, Equatable {
     public var acknowledgments: String
     /// 內文，用簡單標記寫成（見 Markup.swift）
     public var body: String
-    /// 參考文獻，一行一筆
+    /// 參考文獻，一行一筆（手動輸入的；文獻庫裡的會自動排好加進去）
     public var references: String
+    /// 文獻庫：從 DOI、BibTeX、RIS、Zotero 匯入或手動新增，內文用 [@代號] 引用
+    public var sources: [Source]
     /// 附錄，和內文一樣的標記
     public var appendix: String
     /// 圖片：名稱 → 檔案內容
@@ -29,7 +31,7 @@ public struct ThesisDocument: Codable, Equatable {
                 abstractZh: String = "", abstractEn: String = "",
                 keywordsZh: String = "", keywordsEn: String = "",
                 acknowledgments: String = "", body: String = "",
-                references: String = "", appendix: String = "",
+                references: String = "", sources: [Source] = [], appendix: String = "",
                 assets: [String: Data] = [:], googleDocURL: String = "",
                 overrides: StyleOverrides = StyleOverrides()) {
         self.templateID = templateID
@@ -41,6 +43,7 @@ public struct ThesisDocument: Codable, Equatable {
         self.acknowledgments = acknowledgments
         self.body = body
         self.references = references
+        self.sources = sources
         self.appendix = appendix
         self.assets = assets
         self.googleDocURL = googleDocURL
@@ -50,7 +53,7 @@ public struct ThesisDocument: Codable, Equatable {
     // 讀舊檔或缺欄位的檔案時，缺的欄位用預設值，不要整個打不開
     enum CodingKeys: String, CodingKey {
         case templateID, meta, abstractZh, abstractEn, keywordsZh, keywordsEn, acknowledgments,
-             body, references, appendix, assets, googleDocURL, overrides
+             body, references, sources, appendix, assets, googleDocURL, overrides
     }
 
     public init(from decoder: Decoder) throws {
@@ -64,6 +67,7 @@ public struct ThesisDocument: Codable, Equatable {
         acknowledgments = try c.decodeIfPresent(String.self, forKey: .acknowledgments) ?? ""
         body = try c.decodeIfPresent(String.self, forKey: .body) ?? ""
         references = try c.decodeIfPresent(String.self, forKey: .references) ?? ""
+        sources = ((try? c.decodeIfPresent([Source].self, forKey: .sources)) ?? nil) ?? []
         appendix = try c.decodeIfPresent(String.self, forKey: .appendix) ?? ""
         assets = try c.decodeIfPresent([String: Data].self, forKey: .assets) ?? [:]
         googleDocURL = try c.decodeIfPresent(String.self, forKey: .googleDocURL) ?? ""

@@ -58,6 +58,15 @@ jobs:
           "$BIN" --import out/textutil.docx out/import-textutil.txt
           cat out/import-textutil.txt
           grep -q "^# " out/import-textutil.txt
+          # 有粗體、清單、表格的網頁，測試保留格式
+          printf '<html><head><meta charset="utf-8"></head><body><h1>緒論</h1><p>這是<b>重點</b>和<i>斜體</i>。</p><h2>研究背景</h2><ul><li>第一點</li><li>第二點</li></ul><table><tr><td>組別</td><td>人數</td></tr><tr><td>男</td><td>150</td></tr></table></body></html>' > rz/rich.html
+          "$BIN" --import rz/rich.html out/import-rich.txt
+          cat out/import-rich.txt
+          grep -q "\*\*重點\*\*" out/import-rich.txt
+          grep -q "^- 第一點" out/import-rich.txt
+          grep -q "^| 組別 | 人數 |" out/import-rich.txt
+          # 上網查文獻（doi.org、Crossref、Google 圖書）
+          "$BIN" --lookup out/lookup.txt
           for f in out/samples/*.pdf; do sips -s format png "$f" --out "${f%.pdf}-p1.png" >/dev/null || true; done
 
       - name: Check the app opens
