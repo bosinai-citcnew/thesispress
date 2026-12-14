@@ -66,6 +66,23 @@ final class EditorController {
         tv.setSelectedRange(NSRange(location: r.location + (s as NSString).length, length: 0))
     }
 
+    /// 選取的文字；沒有選取時用游標所在的那一段
+    func selectionOrParagraph() -> (range: NSRange, text: String)? {
+        guard let tv = textView else { return nil }
+        let ns = tv.string as NSString
+        var r = tv.selectedRange()
+        if r.length == 0 {
+            guard ns.length > 0 else { return nil }
+            r = ns.paragraphRange(for: NSRange(location: min(r.location, ns.length), length: 0))
+            // 不要把結尾的換行算進去
+            while r.length > 0, ns.character(at: NSMaxRange(r) - 1) == 10 { r.length -= 1 }
+            if r.length > 0 { tv.setSelectedRange(r) }
+        }
+        let text = ns.substring(with: r)
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return (r, text)
+    }
+
     func select(_ range: NSRange) {
         guard let tv = textView, NSMaxRange(range) <= (tv.string as NSString).length else { return }
         tv.window?.makeFirstResponder(tv)
@@ -88,6 +105,47 @@ final class EditorController {
 final class DropTextView: NSTextView {
     var onDropFiles: (([URL], Int) -> Void)?
     var onPasteImage: ((Data, Int) -> Void)?
+    var onContextAction: ((String) -> Void)?
+
+    /// 右鍵選單：最常用的動作放最上面
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let base = super.menu(for: event) ?? NSMenu()
+        guard onContextAction != nil else { return base }
+        let menu = NSMenu()
+        func add(_ title: String, _ id: String, _ icon: String? = nil, to m: NSMenu) {
+            let item = NSMenuItem(title: title, action: #selector(runContextItem(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = id
+            if let i = icon { item.image = NSImage(systemSymbolName: i, accessibilityDescription: nil) }
+            m.addItem(item)
+        }
+        let ai = NSMenu()
+        for a in AIAction.allCases { add(a.name, "ai." + a.rawValue, a.icon, to: ai) }
+        let aiItem = NSMenuItem(title: "AI 協作", action: nil, keyEquivalent: "")
+        aiItem.image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil)
+        aiItem.submenu = ai
+        menu.addItem(aiItem)
+        add("插入引用…", "cite", "quote.opening", to: menu)
+        menu.addItem(.separator())
+        add("設成章標題", "h1", nil, to: menu)
+        add("設成節標題", "h2", nil, to: menu)
+        add("設成小節", "h3", nil, to: menu)
+        add("改回一般段落", "h0", nil, to: menu)
+        add("粗體", "bold", "bold", to: menu)
+        menu.addItem(.separator())
+        add("插入圖片…", "image", "photo", to: menu)
+        add("插入表格", "table", "tablecells", to: menu)
+        menu.addItem(.separator())
+        for item in base.items {
+            base.removeItem(item)
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc func runContextItem(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? String { onContextAction?(id) }
+    }
 
     /// 從 Word、Google 文件、網頁貼上時，把標題、粗體、清單、表格轉成標記；只有圖片時插入成圖
     override func paste(_ sender: Any?) {
@@ -130,6 +188,7 @@ struct BodyEditor: NSViewRepresentable {
     var fontSize: CGFloat = 14
     var onDropFiles: ([URL], Int) -> Void
     var onPasteImage: (Data, Int) -> Void = { _, _ in }
+    var onContextAction: (String) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -157,6 +216,7 @@ struct BodyEditor: NSViewRepresentable {
         tv.string = text
         tv.onDropFiles = onDropFiles
         tv.onPasteImage = onPasteImage
+        tv.onContextAction = onContextAction
         scroll.documentView = tv
         scroll.hasVerticalScroller = true
         controller.textView = tv
@@ -169,6 +229,7 @@ struct BodyEditor: NSViewRepresentable {
         context.coordinator.parent = self
         tv.onDropFiles = onDropFiles
         tv.onPasteImage = onPasteImage
+        tv.onContextAction = onContextAction
         controller.textView = tv
         if tv.string != text {
             let sel = tv.selectedRange()

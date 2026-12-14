@@ -67,7 +67,9 @@ struct HelpView: View {
                     Text("4. 在「基本資料」填題目、姓名、學校，封面就會出現；「摘要與誌謝」有自己的分頁。")
                     Text("5. 文獻：到「參考文獻」分頁貼上 DOI、ISBN 或標題自動帶出資料，或匯入 Zotero、EndNote、Google 學術的 .bib／.ris 檔。在內文按「引用」插入，參考文獻清單會照範本格式自動排好。")
                     Text("6. 按「校對」找錯別字和英文文法，按「AI 風格」看看文字像不像 AI 寫的並拿到修改建議。")
-                    Text("7. 右邊是即時預覽。完成後按「匯出」存成 PDF 或 Word。")
+                    Text("7. AI 協作：選取一段文字，按「AI」或右鍵選「AI 協作」，自己選 Claude、ChatGPT 或 Gemini 幫忙潤飾、改學術語氣、翻譯或給建議。有自己的 API 金鑰就能在 App 裡直接拿到結果（金鑰只存在鑰匙圈）；沒有金鑰會幫你複製文字並打開網頁版。只會送出你選取的那段文字。")
+                    Text("8. 左下角的「完成度」會列出還沒填的地方，按「去填」直接跳過去。")
+                    Text("9. 右邊是即時預覽。完成後按「匯出」存成 PDF 或 Word。")
                 }
                 Divider()
                 Text("內文的寫法").font(.headline)
@@ -92,6 +94,19 @@ struct HelpView: View {
                 .font(.system(.body, design: .monospaced))
                 Text("章節編號（第一章、第一節、1.1）由範本自動加上；如果你已經自己寫了編號，也會照用不重複。")
                     .font(.caption).foregroundColor(.secondary)
+                Divider()
+                Text("快速鍵").font(.headline)
+                Text(verbatim: """
+                ⌥⌘1 / ⌥⌘2 / ⌥⌘3   章、節、小節標題
+                ⌥⌘0              改回一般段落
+                ⌘B  ⌘I           粗體、斜體
+                ⇧⌘R              插入引用
+                ⇧⌘J              AI 協作
+                ⇧⌘K              校對
+                ⇧⌘I              匯入檔案
+                ⌘E  ⇧⌘E          匯出 PDF、Word
+                """)
+                .font(.system(.body, design: .monospaced))
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -302,6 +317,16 @@ enum Snapshot {
                 size: NSSize(width: 620, height: 420), wait: 1, to: dir.appendingPathComponent("lookup.png"))
         capture(NSHostingView(rootView: SourceEditorSheet(original: zh.sources.first, library: zh.sources, chineseDoc: true, onSave: { _ in }, onCancel: {})),
                 size: NSSize(width: 600, height: 720), wait: 1, to: dir.appendingPathComponent("source-editor.png"))
+        // AI 協作、AI 設定、空白文件的開始畫面
+        let para = zh.body.components(separatedBy: "\n").first { !$0.hasPrefix("#") && $0.count > 20 } ?? "測試段落"
+        capture(NSHostingView(rootView: AIAssistSheet(text: para, chineseDoc: true, onApply: { _, _ in }, onClose: {})),
+                size: NSSize(width: 640, height: 520), wait: 1, to: dir.appendingPathComponent("ai-assist.png"))
+        capture(NSHostingView(rootView: AISettingsSheet(onClose: {})),
+                size: NSSize(width: 560, height: 520), wait: 1, to: dir.appendingPathComponent("ai-settings.png"))
+        var blank = ThesisDocument(templateID: TemplateID.zhThesis)
+        blank.body = ""
+        capture(NSHostingView(rootView: Root(holder: Holder(blank))), size: NSSize(width: 1280, height: 820), wait: 4,
+                to: dir.appendingPathComponent("start.png"))
         capture(NSHostingView(rootView: TemplateChooser { _, _ in }), size: NSSize(width: 620, height: 520), wait: 2,
                 to: dir.appendingPathComponent("chooser.png"))
         capture(NSHostingView(rootView: GoogleDocSheet(link: "", onImport: { _, _, _ in }, onCancel: {})),

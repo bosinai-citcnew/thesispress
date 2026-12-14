@@ -23,8 +23,8 @@ enum EditorTab: String, CaseIterable, Identifiable {
     }
 }
 
-enum ActiveSheet: Identifiable {
-    case chooser, google, proofread, aiStyle, cite
+enum ActiveSheet: Identifiable, Hashable {
+    case chooser, google, proofread, aiStyle, cite, ai(AIAction), aiSettings
     var id: Int { hashValue }
 }
 
@@ -38,6 +38,8 @@ struct ContentView: View {
     @State private var syncing = false
     @State private var confirmSync = false
     @State private var editor = EditorController()
+    @State private var aiTarget: (range: NSRange, text: String)?
+    @State private var showChecklist = false
 
     init(doc: Binding<ThesisDocument>, initialTab: EditorTab = .body) {
         _doc = doc
@@ -116,6 +118,13 @@ struct ContentView: View {
                     sheet = nil
                     tab = .references
                 } onCancel: { sheet = nil }
+            case .ai(let action):
+                AIAssistSheet(text: aiTarget?.text ?? "", chineseDoc: doc.template.isChinese, startAction: action) { result, replace in
+                    sheet = nil
+                    applyAI(result, replace: replace)
+                } onClose: { sheet = nil }
+            case .aiSettings:
+                AISettingsSheet { sheet = nil }
             }
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -134,13 +143,17 @@ struct ContentView: View {
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    Button("章標題") { editor.setHeading(1) }.help("把這一行設成章標題（第一章、Chapter 1）")
-                    Button("節標題") { editor.setHeading(2) }.help("把這一行設成節標題（第一節、1.1）")
-                    Button("小節") { editor.setHeading(3) }.help("第三層標題（一、、1.1.1）")
-                    Button("一般段落") { editor.setHeading(0) }
+                    Button("章標題") { editor.setHeading(1) }.help("把這一行設成章標題（第一章、Chapter 1）　⌥⌘1")
+                        .keyboardShortcut("1", modifiers: [.command, .option])
+                    Button("節標題") { editor.setHeading(2) }.help("把這一行設成節標題（第一節、1.1）　⌥⌘2")
+                        .keyboardShortcut("2", modifiers: [.command, .option])
+                    Button("小節") { editor.setHeading(3) }.help("第三層標題（一、、1.1.1）　⌥⌘3")
+                        .keyboardShortcut("3", modifiers: [.command, .option])
+                    Button("一般段落") { editor.setHeading(0) }.help("改回一般段落　⌥⌘0")
+                        .keyboardShortcut("0", modifiers: [.command, .option])
                     Divider().frame(height: 18)
-                    Button { editor.wrap("**") } label: { Image(systemName: "bold") }.help("粗體")
-                    Button { editor.wrap("*") } label: { Image(systemName: "italic") }.help("斜體")
+                    Button { editor.wrap("**") } label: { Image(systemName: "bold") }.help("粗體　⌘B").keyboardShortcut("b", modifiers: [.command])
+                    Button { editor.wrap("*") } label: { Image(systemName: "italic") }.help("斜體　⌘I（匯入檔案改成 ⇧⌘I）").keyboardShortcut("i", modifiers: [.command])
                     Divider().frame(height: 18)
                     Button { pickImage() } label: { Label("圖片", systemImage: "photo") }
                     Button { editor.insertLine(tableTemplate) } label: { Label("表格", systemImage: "tablecells") }
@@ -148,6 +161,9 @@ struct ContentView: View {
                     Divider().frame(height: 18)
                     Button { sheet = .cite } label: { Label("引用", systemImage: "quote.opening") }
                         .help("從文獻庫插入引用，參考文獻會自動產生").keyboardShortcut("r", modifiers: [.command, .shift])
+                    Button { openAI(.polish) } label: { Label("AI", systemImage: "sparkles") }
+                        .help("把選取的文字交給 Claude、ChatGPT 或 Gemini 潤飾、翻譯或給建議　⇧⌘J")
+                        .keyboardShortcut("j", modifiers: [.command, .shift])
                     outlineMenu
                 }
                 .buttonStyle(.bordered)
@@ -156,10 +172,14 @@ struct ContentView: View {
                 .padding(.vertical, 6)
             }
             Divider()
-            BodyEditor(text: $doc.body, controller: editor, onDropFiles: { urls, index in handleFiles(urls, at: index) },
-                       onPasteImage: { data, index in pasteImage(data, at: index) })
+            ZStack {
+                BodyEditor(text: $doc.body, controller: editor, onDropFiles: { urls, index in handleFiles(urls, at: index) },
+                           onPasteImage: { data, index in pasteImage(data, at: index) },
+                           onContextAction: { id in contextAction(id) })
+                if doc.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { startCard }
+            }
             Divider()
-            Text("提示：從 Word、Google 文件或網頁複製貼上，標題和粗體會一起轉過來；圖片可以直接拖進來或貼上。藍色是標題，綠色是圖和表，紫色是引用。")
+            Text("提示：從 Word、Google 文件或網頁複製貼上，標題和粗體會一起轉過來；圖片可以直接拖進來或貼上。按右鍵有常用功能。藍色是標題，綠色是圖和表，紫色是引用。")
                 .font(.caption).foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
@@ -171,9 +191,128 @@ struct ContentView: View {
                                : "[Table] Table Title\n| Column 1 | Column 2 | Column 3 |\n| Value | Value | Value |\n"
     }
 
+    /// 內文是空的時候，告訴使用者從哪裡開始
+    var startCard: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "doc.badge.plus").font(.system(size: 36)).foregroundColor(.accentColor)
+            Text("從這裡開始").font(.title2).bold()
+            Text("把 Word 檔、文字檔或圖片拖進來，或選一種方式：").foregroundColor(.secondary)
+            VStack(spacing: 8) {
+                Button { importFile() } label: { Label("匯入 Word 或文字檔", systemImage: "square.and.arrow.down").frame(width: 230) }
+                Button { sheet = .google } label: { Label("從 Google 文件匯入", systemImage: "link").frame(width: 230) }
+                Button {
+                    let keep = doc.assets
+                    let meta = doc.meta
+                    doc = Samples.document(for: doc.templateID)
+                    doc.assets.merge(keep) { a, _ in a }
+                    if !meta.authorZh.isEmpty || !meta.authorEn.isEmpty || !meta.titleZh.isEmpty || !meta.titleEn.isEmpty { doc.meta = meta }
+                } label: { Label("先看範例內容", systemImage: "doc.richtext").frame(width: 230) }
+            }
+            .controlSize(.large)
+            Text("也可以直接開始打字，或從別的地方複製貼上。").font(.caption).foregroundColor(.secondary)
+        }
+        .padding(26)
+        .background(.regularMaterial)
+        .cornerRadius(14)
+        .shadow(radius: 6)
+    }
+
+    var readiness: [ReadinessItem] { Readiness.check(doc) }
+
+    var checklistButton: some View {
+        let items = readiness
+        let done = items.filter(\.done).count
+        return Button { showChecklist.toggle() } label: {
+            Label("完成度 \(done)/\(items.count)", systemImage: done == items.count ? "checkmark.circle.fill" : "checklist")
+                .foregroundColor(done == items.count ? .green : .primary)
+        }
+        .buttonStyle(.borderless)
+        .help("看看論文還有哪些地方沒填")
+        .popover(isPresented: $showChecklist, arrowEdge: .top) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(done == items.count ? "都填好了，可以匯出了" : "還差 \(items.count - done) 項").font(.headline)
+                ForEach(items) { item in
+                    HStack(alignment: .top) {
+                        Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
+                            .foregroundColor(item.done ? .green : .orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title)
+                            if !item.done && !item.hint.isEmpty {
+                                Text(item.hint).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        Spacer()
+                        if !item.done {
+                            Button("去填") { showChecklist = false; go(item.place) }.controlSize(.small)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .frame(width: 340)
+        }
+    }
+
+    func go(_ place: ReadinessItem.Place) {
+        switch place {
+        case .info: tab = .info
+        case .abstract: tab = .abstract
+        case .body: tab = .body
+        case .references: tab = .references
+        }
+    }
+
+    // MARK: AI 協作與右鍵選單
+
+    func openAI(_ action: AIAction) {
+        tab = .body
+        DispatchQueue.main.async {
+            guard let target = editor.selectionOrParagraph() else {
+                message = "請先在內文選取要交給 AI 的文字（或把游標放在那一段）。"
+                return
+            }
+            aiTarget = target
+            sheet = .ai(action)
+        }
+    }
+
+    func applyAI(_ result: String, replace: Bool) {
+        guard let target = aiTarget else { return }
+        let ns = doc.body as NSString
+        let r = target.range
+        guard NSMaxRange(r) <= ns.length, ns.substring(with: r) == target.text else {
+            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(result, forType: .string)
+            message = "原本選取的文字已經改過了，所以沒有自動套用。結果已經複製好，可以自己貼上。"
+            return
+        }
+        if replace {
+            editor.replace(r, with: result, select: true)
+        } else {
+            let piece = (target.text.hasSuffix("\n") ? "" : "\n") + result + (target.text.hasSuffix("\n") ? "\n" : "")
+            editor.replace(NSRange(location: NSMaxRange(r), length: 0), with: piece, select: true)
+        }
+        aiTarget = nil
+    }
+
+    func contextAction(_ id: String) {
+        switch id {
+        case "h1": editor.setHeading(1)
+        case "h2": editor.setHeading(2)
+        case "h3": editor.setHeading(3)
+        case "h0": editor.setHeading(0)
+        case "bold": editor.wrap("**")
+        case "cite": sheet = .cite
+        case "image": pickImage()
+        case "table": editor.insertLine(tableTemplate)
+        default:
+            if id.hasPrefix("ai."), let a = AIAction(rawValue: String(id.dropFirst(3))) { openAI(a) }
+        }
+    }
+
     var statusBar: some View {
         HStack(spacing: 10) {
             if preview.rendering { ProgressView().controlSize(.small) }
+            checklistButton
             Text("\(doc.template.name)・共 \(preview.pageCount) 頁・\(wordCount)")
             if !preview.missingCitations.isEmpty {
                 Label("找不到文獻：\(preview.missingCitations.joined(separator: "、"))", systemImage: "exclamationmark.triangle")
@@ -223,7 +362,7 @@ struct ContentView: View {
         ToolbarItemGroup {
             Button { importFile() } label: { Label("匯入檔案", systemImage: "square.and.arrow.down") }
                 .labelStyle(.titleAndIcon)
-                .help("匯入 Word、文字檔或圖片").keyboardShortcut("i", modifiers: [.command])
+                .help("匯入 Word、文字檔或圖片　⇧⌘I").keyboardShortcut("i", modifiers: [.command, .shift])
             Button { sheet = .google } label: { Label("Google 文件", systemImage: "link") }
                 .labelStyle(.titleAndIcon)
                 .help("用分享連結匯入 Google 文件")
@@ -239,6 +378,15 @@ struct ContentView: View {
             Button { sheet = .aiStyle } label: { Label("AI 風格", systemImage: "wand.and.stars") }
                 .labelStyle(.titleAndIcon)
                 .help("粗略看看文字像不像 AI 寫的，並給修改建議")
+            Menu {
+                ForEach(AIAction.allCases) { a in
+                    Button { openAI(a) } label: { Label(a.name, systemImage: a.icon) }
+                }
+                Divider()
+                Button("AI 設定（金鑰、模型）…") { sheet = .aiSettings }
+            } label: { Label("AI 協作", systemImage: "sparkles") }
+                .labelStyle(.titleAndIcon)
+                .help("把選取的文字交給你選的 Claude、ChatGPT 或 Gemini 潤飾、翻譯或給建議　⇧⌘J")
             Menu {
                 Button("匯出 PDF…") { exportPDF() }.keyboardShortcut("e", modifiers: [.command])
                 Button("匯出 Word（.docx）…") { exportWord() }.keyboardShortcut("e", modifiers: [.command, .shift])
