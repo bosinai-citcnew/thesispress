@@ -1,0 +1,8 @@
+== 10.1207/s15430421tip4102_2  [doi("10.1207/s15430421tip4102_2")]
+  Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2
+== Becoming a self-regulated learner: An overview  [text("Becoming a self-regulated learner: An overview")]
+  Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2
+  Becoming a self-regulated learner: Implications for web-based education. (2013). In *Web-Based Learning* (pp. 197–214). Routledge. https://doi.org/10.4324/9780203759820-16
+  Zimmerman, B. J. (1986). Becoming a self-regulated learner: Which are the key subprocesses? *Contemporary Educational Psychology, 11*(4), 307–313. https://doi.org/10.1016/0361-476x(86)90027-5
+== 9780262035613  [isbn("9780262035613")]
+  Goodfellow, I., Bengio, Y., Courville, A., & Bach, F. (2017). *Deep learning*. MIT Press.

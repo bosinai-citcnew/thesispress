@@ -1,0 +1,69 @@
+title: -
+images: ["doc1-1.png"]
+----
+**國立○○大學教育學系**
+**碩士論文**
+Department of Education, National ○○ University
+Master's Thesis
+**大學生使用生成式人工智慧輔助學習之研究**
+**A Study of College Students' Use of Generative AI for Learning**
+研究生：王小明
+指導教授：陳大文 博士
+中華民國 115 年 6 月
+# 誌謝
+感謝指導教授陳大文博士在研究過程中的耐心指導，也感謝口試委員提供的寶貴意見。最後感謝家人一路以來的支持。
+# 摘要
+本研究旨在了解大學生使用生成式人工智慧輔助學習的情形，以及使用頻率與學習成效之間的關係。研究者以問卷調查法蒐集 312 位大學生的資料，並訪談其中 12 位學生。
+結果發現，約七成學生每週至少使用一次生成式人工智慧；使用目的以整理筆記和理解概念為主。最後，本研究依據結果提出教學與後續研究的建議。
+**關鍵詞：**生成式人工智慧、自主學習、大學生
+# Abstract
+This study examines how college students use generative AI to support their learning and how frequency of use relates to learning outcomes. Survey data were collected from 312 students, and 12 of them were interviewed.
+About 70% of the students used generative AI at least once a week, mainly for organizing notes and understanding concepts. Implications for teaching and future research are discussed.
+**Keywords:** generative AI, self-regulated learning, college students
+目錄
+誌謝 i
+摘要 ii
+Abstract iii
+圖目錄 v
+表目錄 vi
+# 緒論 1
+## 研究背景與動機 1
+## 研究目的 1
+# 文獻探討 2
+## 自主學習 2
+# 研究方法 3
+## 研究對象 3
+# 結論與建議 4
+參考文獻 5
+# 圖目錄
+圖 1-1　各組平均分數比較 1
+# 表目錄
+表 2-1　受試者基本資料 2
+# 第一章　緒論
+## 第一節　研究背景與動機
+近年來，生成式人工智慧工具快速普及，許多大學生開始用它來整理筆記、查詢概念與練習寫作（王小明，2024）。
+林美玲等人（2023）的調查也指出，多數學生會用這類工具整理筆記，但很少回頭檢查答案是否正確。
+然而，學生如何使用這些工具、使用後是否真的學得更好，目前的研究仍然有限（林美玲等人，2023；Lee & Park, 2023, p. 12）。
+[圖] doc1-1.png | 各組平均分數比較
+## 第二節　研究目的
+本研究的目的如下：
+1. 了解大學生使用生成式人工智慧的頻率與目的。
+2. 探討使用頻率與學習成效之間的關係。
+# 第二章　文獻探討
+## 第一節　自主學習
+自主學習是指學習者能夠設定目標、選擇策略並監控自己的學習歷程 (Zimmerman, 2002)。
+[表] 受試者基本資料
+**項目** | **人數** | **百分比**
+男 | 150 | 48.1%
+女 | 162 | 51.9%
+
+# 第三章　研究方法
+## 第一節　研究對象
+本研究以國立○○大學 312 位大學部學生為對象。
+# 第四章　結論與建議
+研究結果顯示，適度且有目的地使用生成式人工智慧，與較佳的學習成效有關。
+# 參考文獻
+王小明（2024）。生成式人工智慧與高等教育。**教育研究月刊，350**，45-60。
+林美玲、張志豪、陳怡君（2023）。大學生使用聊天機器人學習的調查。**數位學習期刊，12**（3），1-20。
+Lee, K., & Park, S.-J. (2023). *Learning with AI tutors: A practical guide* (2nd ed.). Example Press.
+Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2

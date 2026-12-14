@@ -1,0 +1,83 @@
+== zh-thesis
+pages: 12  pdf bytes: 236846  docx bytes: 44707
+cjk font: PingFang TC
+missing: []
+toc: ["誌謝 … i", "摘要 … ii", "Abstract … iii", "圖目錄 … v", "表目錄 … vi", "第一章　緒論 … 1", "第一節　研究背景與動機 … 1", "第二節　研究目的 … 1", "第二章　文獻探討 … 2", "第一節　自主學習 … 2", "第三章　研究方法 … 3", "第一節　研究對象 … 3", "第四章　結論與建議 … 4", "參考文獻 … 5"]
+figures: ["圖 1-1　各組平均分數比較 … 1"]
+tables: ["表 2-1　受試者基本資料 … 2"]
+docx re-import: 2013 chars, 1 images
+references (4):
+  王小明（2024）。生成式人工智慧與高等教育。**教育研究月刊，350**，45-60。
+  林美玲、張志豪、陳怡君（2023）。大學生使用聊天機器人學習的調查。**數位學習期刊，12**（3），1-20。
+  Lee, K., & Park, S.-J. (2023). *Learning with AI tutors: A practical guide* (2nd ed.). Example Press.
+  Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2
+missing citations: []
+body with citations:
+  近年來，生成式人工智慧工具快速普及，許多大學生開始用它來整理筆記、查詢概念與練習寫作（王小明，2024）。
+  林美玲等人（2023）的調查也指出，多數學生會用這類工具整理筆記，但很少回頭檢查答案是否正確。
+  然而，學生如何使用這些工具、使用後是否真的學得更好，目前的研究仍然有限（林美玲等人，2023；Lee & Park, 2023, p. 12）。
+  自主學習是指學習者能夠設定目標、選擇策略並監控自己的學習歷程 (Zimmerman, 2002)。
+proofread issues: 0
+ai style: 12 低
+== zh-article
+pages: 3  pdf bytes: 210042  docx bytes: 38397
+cjk font: PingFang TC
+missing: []
+toc: ["壹、緒論 … 1", "一、研究背景與動機 … 1", "二、研究目的 … 2", "貳、文獻探討 … 2", "一、自主學習 … 2", "參、研究方法 … 3", "一、研究對象 … 3", "肆、結論與建議 … 3", "伍、參考文獻 … 3", "誌謝 … 3"]
+figures: ["圖 1　各組平均分數比較 … 2"]
+tables: ["表 1　受試者基本資料 … 2"]
+docx re-import: 1729 chars, 1 images
+references (4):
+  王小明（2024）。生成式人工智慧與高等教育。**教育研究月刊，350**，45-60。
+  林美玲、張志豪、陳怡君（2023）。大學生使用聊天機器人學習的調查。**數位學習期刊，12**（3），1-20。
+  Lee, K., & Park, S.-J. (2023). *Learning with AI tutors: A practical guide* (2nd ed.). Example Press.
+  Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2
+missing citations: []
+body with citations:
+  近年來，生成式人工智慧工具快速普及，許多大學生開始用它來整理筆記、查詢概念與練習寫作（王小明，2024）。
+  林美玲等人（2023）的調查也指出，多數學生會用這類工具整理筆記，但很少回頭檢查答案是否正確。
+  然而，學生如何使用這些工具、使用後是否真的學得更好，目前的研究仍然有限（林美玲等人，2023；Lee & Park, 2023, p. 12）。
+  自主學習是指學習者能夠設定目標、選擇策略並監控自己的學習歷程 (Zimmerman, 2002)。
+proofread issues: 0
+ai style: 12 低
+== en-thesis
+pages: 12  pdf bytes: 134476  docx bytes: 43007
+cjk font: Songti TC
+missing: []
+toc: ["Acknowledgments … i", "Abstract … ii", "摘要 … iii", "List of Figures … v", "List of Tables … vi", "Chapter 1  Introduction … 1", "1.1  Background … 1", "1.2  Research Questions … 1", "Chapter 2  Literature Review … 2", "Chapter 3  Method … 3", "Chapter 4  Conclusion … 4", "References … 5"]
+figures: ["Figure 1.1　Mean scores by group … 1"]
+tables: ["Table 2.1　Participant Demographics … 2"]
+docx re-import: 2738 chars, 1 images
+references (3):
+  Lee, K., & Park, S.-J. (2023). *Learning with AI tutors: A practical guide* (2nd ed.). Example Press.
+  Wang, H.-M. (2024). Generative AI in higher education. *Journal of Educational Research, 350*, 45–60.
+  Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2
+missing citations: []
+body with citations:
+  Generative AI tools have spread quickly on campus, and many students now use them to take notes, look up concepts, and practice writing (Wang, 2024).
+  Lee and Park (2023) argued that AI tutors work best when students still plan and check their own work.
+  However, little is known about how students actually use these tools and whether they learn better as a result (Lee & Park, 2023, p. 12; Wang, 2024).
+  Self-regulated learners set goals, choose strategies, and monitor their own progress (Zimmerman, 2002).
+proofread issues: 0
+ai style: 7 低
+== en-apa
+pages: 5  pdf bytes: 106633  docx bytes: 35600
+cjk font: Songti TC
+missing: []
+toc: ["Introduction … 3", "Background … 3", "Research Questions … 3", "Literature Review … 4", "Method … 4", "Conclusion … 4", "References … 5"]
+figures: ["Figure 1　Mean scores by group … 3"]
+tables: ["Table 1　Participant Demographics … 4"]
+docx re-import: 2045 chars, 1 images
+references (3):
+  Lee, K., & Park, S.-J. (2023). *Learning with AI tutors: A practical guide* (2nd ed.). Example Press.
+  Wang, H.-M. (2024). Generative AI in higher education. *Journal of Educational Research, 350*, 45–60.
+  Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2
+missing citations: []
+body with citations:
+  Generative AI tools have spread quickly on campus, and many students now use them to take notes, look up concepts, and practice writing (Wang, 2024).
+  Lee and Park (2023) argued that AI tutors work best when students still plan and check their own work.
+  However, little is known about how students actually use these tools and whether they learn better as a result (Lee & Park, 2023, p. 12; Wang, 2024).
+  Self-regulated learners set goals, choose strategies, and monitor their own progress (Zimmerman, 2002).
+proofread issues: 0
+ai style: 7 低
+english checker on a bad sentence: ["語法:have→has", "語法:a→an", "拼字:sentense→sentence"]
