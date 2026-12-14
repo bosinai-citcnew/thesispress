@@ -24,11 +24,11 @@ final class CitationTests: XCTestCase {
     func testReferenceFormats() {
         XCTAssertEqual(Cite.reference(Samples.zimmerman),
                        "Zimmerman, B. J. (2002). Becoming a self-regulated learner: An overview. *Theory Into Practice, 41*(2), 64–70. https://doi.org/10.1207/s15430421tip4102_2")
-        XCTAssertEqual(Cite.reference(Samples.wangZh), "王小明（2024）。生成式人工智慧與高等教育。*教育研究月刊，350*，45-60。")
-        XCTAssertEqual(Cite.reference(Samples.linZh), "林美玲、張志豪、陳怡君（2023）。大學生使用聊天機器人學習的調查。*數位學習期刊，12*（3），1-20。")
+        XCTAssertEqual(Cite.reference(Samples.wangZh), "王小明（2024）。生成式人工智慧與高等教育。**教育研究月刊，350**，45-60。")
+        XCTAssertEqual(Cite.reference(Samples.linZh), "林美玲、張志豪、陳怡君（2023）。大學生使用聊天機器人學習的調查。**數位學習期刊，12**（3），1-20。")
         XCTAssertEqual(Cite.reference(Samples.leeBook), "Lee, K., & Park, S.-J. (2023). *Learning with AI tutors: A practical guide* (2nd ed.). Example Press.")
         let thesis = Source(key: "t", type: .thesis, authors: [Person(family: "陳怡君")], year: "2021", title: "國中生閱讀動機之研究", publisher: "國立○○大學")
-        XCTAssertEqual(Cite.reference(thesis), "陳怡君（2021）。*國中生閱讀動機之研究*〔碩士論文，國立○○大學〕。")
+        XCTAssertEqual(Cite.reference(thesis), "陳怡君（2021）。**國中生閱讀動機之研究**〔碩士論文，國立○○大學〕。")
         let chap = Source(key: "c", type: .chapter, authors: [Person(family: "Doe", given: "Jane")], editors: [Person(family: "Roe", given: "Richard")],
                           year: "2019", title: "Motivation", container: "Handbook of learning", pages: "10-20", publisher: "Example Press")
         XCTAssertEqual(Cite.reference(chap), "Doe, J. (2019). Motivation. In R. Roe (Ed.), *Handbook of learning* (pp. 10–20). Example Press.")
@@ -84,7 +84,7 @@ final class CitationTests: XCTestCase {
         XCTAssertEqual(s[0].authors[2].literal, "World Health Organization")
         XCTAssertEqual(s[0].pages, "1–10")
         XCTAssertEqual(s[1].type, .book)
-        XCTAssertEqual(Cite.reference(s[1]), "王小明（2019）。*教育研究法*（第3版）。○○出版社。")
+        XCTAssertEqual(Cite.reference(s[1]), "王小明（2019）。**教育研究法**（第3版）。○○出版社。")
         // 匯出再匯入一樣
         let again = SourceImport.parse(SourceImport.toBibTeX(s))
         XCTAssertEqual(again.map { $0.title }, s.map { $0.title })
@@ -133,6 +133,13 @@ final class CitationTests: XCTestCase {
         // 同一個 DOI 不重複加
         SourceKeys.add([Samples.zimmerman], to: &lib)
         XCTAssertEqual(SourceKeys.add([Samples.zimmerman], to: &lib).count, 0)
+    }
+
+    func testSentenceCase() {
+        XCTAssertEqual(Cite.sentenceCase("Becoming a Self-Regulated Learner: An Overview"), "Becoming a self-regulated learner: An overview")
+        XCTAssertEqual(Cite.sentenceCase("The Effects of AI Tutors on English Learning in Taiwan"), "The effects of AI tutors on English learning in Taiwan")
+        // 已經是句首大寫的不動
+        XCTAssertEqual(Cite.sentenceCase("Learning with iPads in the classroom"), "Learning with iPads in the classroom")
     }
 
     func testClassify() {

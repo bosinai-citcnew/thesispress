@@ -67,7 +67,7 @@ public enum SourceLookup {
         guard status == 200, var s = SourceImport.cslJSON(data).first else { throw LookupError.notFound }
         if s.doi.isEmpty { s.doi = doi }
         s.key = ""
-        return s
+        return tidy(s)
     }
 
     public static func byText(_ text: String) async throws -> [Source] {
@@ -79,12 +79,42 @@ public enum SourceLookup {
         guard let url = comps.url else { throw LookupError.notFound }
         let (data, status) = try await get(url, accept: "application/json")
         guard status == 200 else { throw LookupError.network("HTTP \(status)") }
-        let found = SourceImport.cslJSON(data).map { s -> Source in var t = s; t.key = ""; return t }
+        let found = SourceImport.cslJSON(data).map { s -> Source in var t = s; t.key = ""; return tidy(t) }
         if found.isEmpty { throw LookupError.notFound }
         return found
     }
 
+    /// 查到的英文標題改成 APA 的句首大寫（期刊名不改）
+    static func tidy(_ s: Source) -> Source {
+        var t = s
+        if !Cite.hasCJK(t.title) { t.title = Cite.sentenceCase(t.title) }
+        return t
+    }
+
+    /// 先問 Google 圖書，沒有結果或被限流時改問 Open Library
     public static func byISBN(_ isbn: String) async throws -> [Source] {
+        if let g = try? await googleBooks(isbn), !g.isEmpty { return g }
+        return try await openLibrary(isbn)
+    }
+
+    static func openLibrary(_ isbn: String) async throws -> [Source] {
+        guard let url = URL(string: "https://openlibrary.org/api/books?bibkeys=ISBN:\(isbn)&format=json&jscmd=data") else { throw LookupError.notFound }
+        let (data, status) = try await get(url, accept: "application/json")
+        guard status == 200, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let v = obj["ISBN:\(isbn)"] as? [String: Any] else { throw LookupError.notFound }
+        var s = Source(type: .book)
+        s.title = SourceImport.str(v["title"])
+        let sub = SourceImport.str(v["subtitle"])
+        if !sub.isEmpty { s.title += (Cite.hasCJK(s.title) ? "：" : ": ") + sub }
+        s.authors = ((v["authors"] as? [[String: Any]]) ?? []).map { Person.parse(SourceImport.str($0["name"])) }.filter { !$0.isEmpty }
+        s.publisher = ((v["publishers"] as? [[String: Any]]) ?? []).first.map { SourceImport.str($0["name"]) } ?? ""
+        let date = SourceImport.str(v["publish_date"])
+        if let r = date.range(of: "[0-9]{4}", options: .regularExpression) { s.year = String(date[r]) }
+        guard !s.title.isEmpty else { throw LookupError.notFound }
+        return [tidy(s)]
+    }
+
+    static func googleBooks(_ isbn: String) async throws -> [Source] {
         guard let url = URL(string: "https://www.googleapis.com/books/v1/volumes?q=isbn:\(isbn)") else { throw LookupError.notFound }
         let (data, status) = try await get(url, accept: "application/json")
         guard status == 200, let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -99,7 +129,7 @@ public enum SourceLookup {
             s.publisher = SourceImport.str(v["publisher"])
             let date = SourceImport.str(v["publishedDate"])
             s.year = String(date.prefix(4))
-            return s.title.isEmpty ? nil : s
+            return s.title.isEmpty ? nil : tidy(s)
         }
     }
 }

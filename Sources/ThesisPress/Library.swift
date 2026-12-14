@@ -273,7 +273,7 @@ struct SourceLookupSheet: View {
                 }
                 .frame(minHeight: 200)
             }
-            Text("查詢會連到 doi.org、Crossref 和 Google 圖書，只送出你輸入的文字。中文期刊常常查不到，可以用「手動新增」。")
+            Text("英文標題會照 APA 改成只有句首大寫；人名、地名這類專有名詞加入後請再看一下，必要時點兩下修改。查詢會連到 doi.org、Crossref、Google 圖書或 Open Library，只送出你輸入的文字。中文期刊常常查不到，可以用「手動新增」。")
                 .font(.caption2).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {

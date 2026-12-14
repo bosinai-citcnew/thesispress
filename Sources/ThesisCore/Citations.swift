@@ -39,6 +39,47 @@ public enum Cite {
         return t + (chinese ? "。" : ".")
     }
 
+    /// 專有名詞：轉成句首大寫時保留大寫
+    static let properNouns: Set<String> = [
+        "english", "chinese", "mandarin", "taiwan", "taiwanese", "china", "japan", "japanese", "korea", "korean",
+        "america", "american", "europe", "european", "asia", "asian", "africa", "african", "australia", "british",
+        "britain", "canada", "canadian", "germany", "german", "french", "france", "spanish", "india", "indian",
+        "hong", "kong", "singapore", "covid-19", "covid", "sars-cov-2", "chatgpt", "google", "microsoft", "facebook",
+        "twitter", "youtube", "python", "bayesian", "markov", "gaussian", "newton", "piaget", "vygotsky", "i",
+    ]
+
+    /// APA 要求文章和書的標題用句首大寫：「Becoming a Self-Regulated Learner: An Overview」→「Becoming a self-regulated learner: An overview」。
+    /// 只在標題看起來是每個字都大寫時才改；縮寫（AI）、大小寫混合的字（iPad、McDonald）和常見專有名詞保留。
+    public static func sentenceCase(_ title: String) -> String {
+        let words = title.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        let long = words.filter { $0.count > 3 && $0.first?.isLetter == true }
+        guard long.count >= 2 else { return title }
+        let capped = long.filter { $0.first?.isUppercase == true }.count
+        guard Double(capped) / Double(long.count) >= 0.6 else { return title }
+        var out: [String] = []
+        var capNext = true
+        for w in words {
+            let parts = w.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+            var newParts: [String] = []
+            for (pi, p) in parts.enumerated() {
+                let letters = p.filter { $0.isLetter }
+                let keep = letters.count >= 2 && (letters == letters.uppercased() || letters.dropFirst().contains { $0.isUppercase })
+                let bare = p.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
+                if keep || properNouns.contains(bare) || properNouns.contains(w.lowercased().trimmingCharacters(in: CharacterSet.letters.union(.decimalDigits).union(CharacterSet(charactersIn: "-")).inverted)) {
+                    newParts.append(p)
+                } else if capNext && pi == 0 {
+                    newParts.append(p.prefix(1).uppercased() + p.dropFirst().lowercased())
+                } else {
+                    newParts.append(p.lowercased())
+                }
+            }
+            let nw = newParts.joined(separator: "-")
+            out.append(nw)
+            if !w.isEmpty { capNext = [":", "?", "!", "—", "."].contains { w.hasSuffix($0) } || w == "—" || w == "–" }
+        }
+        return out.joined(separator: " ")
+    }
+
     // MARK: 姓名
 
     /// 「Hsiao-Ming」→「H.-M.」、「John Paul」→「J. P.」
@@ -228,11 +269,12 @@ public enum Cite {
         return "\(n)\(suffix) ed."
     }
 
+    /// 中文文獻：中文字沒有斜體，照臺灣常見的 APA 中文寫法，書名、期刊名和卷數用粗體
     static func referenceZh(_ s: Source, yearSuffix: String) -> String {
         let year = (s.year.isEmpty ? "無日期" : s.year) + yearSuffix
         let title = esc(s.title.trimmingCharacters(in: .whitespaces))
         let italicTitle: Bool = [.book, .thesis, .report, .web].contains(s.type)
-        var titlePart = italicTitle ? "*\(title)*" : title
+        var titlePart = italicTitle ? "**\(title)**" : title
         if !s.edition.isEmpty, [.book, .report].contains(s.type) {
             let ed = s.edition.contains("版") ? s.edition : "第\(s.edition.filter { $0.isNumber })版"
             titlePart += "（\(ed)）"
@@ -251,8 +293,8 @@ public enum Cite {
         case .article:
             if !titleUsed { out += endWithPeriod(title, chinese: true) }
             if !container.isEmpty {
-                var src = "*\(container)"
-                src += s.volume.isEmpty ? "*" : "，\(s.volume)*"
+                var src = "**\(container)"
+                src += s.volume.isEmpty ? "**" : "，\(s.volume)**"
                 if !s.issue.isEmpty { src += "（\(s.issue)）" }
                 if !s.pages.isEmpty { src += "，\(s.pages.replacingOccurrences(of: "–", with: "-"))" }
                 out += src + "。"
@@ -264,7 +306,7 @@ public enum Cite {
             if !titleUsed { out += endWithPeriod(title, chinese: true) }
             var inPart = "載於"
             if !s.editors.isEmpty { inPart += bibEditors(s.editors, chinese: true) + "，" }
-            if !container.isEmpty { inPart += "*\(container)*" }
+            if !container.isEmpty { inPart += "**\(container)**" }
             if !s.pages.isEmpty { inPart += "（頁\(s.pages.replacingOccurrences(of: "–", with: "-"))）" }
             out += inPart + "。"
             if !s.publisher.isEmpty { out += esc(s.publisher) + "。" }
@@ -277,7 +319,7 @@ public enum Cite {
             if !container.isEmpty {
                 var inPart = "載於"
                 if !s.editors.isEmpty { inPart += bibEditors(s.editors, chinese: true) + "，" }
-                inPart += "*\(container)*"
+                inPart += "**\(container)**"
                 if !s.pages.isEmpty { inPart += "（頁\(s.pages.replacingOccurrences(of: "–", with: "-"))）" }
                 out += inPart + "。"
             }
