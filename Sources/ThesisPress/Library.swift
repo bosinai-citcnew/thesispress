@@ -342,8 +342,8 @@ struct SourceEditorSheet: View {
         self.onCancel = onCancel
         let src = original ?? Source(type: .article)
         _s = State(initialValue: src)
-        _authorsText = State(initialValue: src.authors.map(SourceEditorSheet.nameLine).joined(separator: "\n"))
-        _editorsText = State(initialValue: src.editors.map(SourceEditorSheet.nameLine).joined(separator: "\n"))
+        _authorsText = State(initialValue: src.authors.map(SourceEditorSheet.nameLine).joined(separator: "；"))
+        _editorsText = State(initialValue: src.editors.map(SourceEditorSheet.nameLine).joined(separator: "；"))
     }
 
     static func nameLine(_ p: Person) -> String {
@@ -387,31 +387,25 @@ struct SourceEditorSheet: View {
                 Picker("類型", selection: $s.type) {
                     ForEach(SourceType.allCases) { t in Text(t.name).tag(t) }
                 }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("作者（一行一位。中文直接寫姓名；英文寫「姓, 名」，例如 Smith, John）").font(.caption).foregroundColor(.secondary)
-                    TextEditor(text: $authorsText).font(.system(size: 13)).frame(height: 54)
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.secondary.opacity(0.3)))
-                }
+                TextField("作者", text: $authorsText, prompt: Text("多位用；分開，例如 王小明；Smith, John"))
                 TextField("年份", text: $s.year)
                 TextField("標題", text: $s.title)
                 if !containerLabel.isEmpty { TextField(containerLabel, text: $s.container) }
                 if s.type == .chapter || s.type == .conference {
-                    TextField("編者（一行一位，可留空）", text: $editorsText)
+                    TextField("編者", text: $editorsText, prompt: Text("可留空，多位用；分開"))
                 }
                 if s.type == .article {
-                    HStack {
-                        TextField("卷", text: $s.volume)
-                        TextField("期", text: $s.issue)
-                        TextField("頁碼（例如 45-60）", text: $s.pages)
-                    }
+                    TextField("卷", text: $s.volume)
+                    TextField("期", text: $s.issue)
+                    TextField("頁碼", text: $s.pages, prompt: Text("例如 45-60"))
                 } else if s.type == .chapter || s.type == .conference {
-                    TextField("頁碼（例如 45-60）", text: $s.pages)
+                    TextField("頁碼", text: $s.pages, prompt: Text("例如 45-60"))
                 }
                 if [.book, .chapter, .report, .conference].contains(s.type) {
                     TextField("出版社", text: $s.publisher)
                 }
                 if s.type == .book || s.type == .report {
-                    TextField("版次（第一版不用填）", text: $s.edition)
+                    TextField("版次", text: $s.edition, prompt: Text("第一版不用填"))
                 }
                 if s.type == .thesis {
                     TextField("學校", text: $s.publisher)
@@ -423,12 +417,9 @@ struct SourceEditorSheet: View {
                         Text("Doctoral dissertation").tag("Doctoral dissertation")
                     }
                 }
-                TextField("DOI（有的話）", text: $s.doi)
-                TextField("網址（沒有 DOI 時才需要）", text: $s.url)
-                HStack {
-                    TextField("引用代號", text: $s.key)
-                    Text("內文寫成 [@\(s.key.isEmpty ? "代號" : s.key)]；留空會自動產生").font(.caption).foregroundColor(.secondary)
-                }
+                TextField("DOI", text: $s.doi, prompt: Text("有的話"))
+                TextField("網址", text: $s.url, prompt: Text("沒有 DOI 時才需要"))
+                TextField("引用代號", text: $s.key, prompt: Text("留空會自動產生"))
             }
             GroupBox("排出來會是這樣") {
                 styledText(Cite.reference(current))
